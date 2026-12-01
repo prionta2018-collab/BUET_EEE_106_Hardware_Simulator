@@ -6,6 +6,8 @@ with a function generator, a 2-channel oscilloscope, a multimeter and wattmeters
 
 **Live demo:** <https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/>
 
+**User manual (PDF):** [docs/EEE106-Virtual-Bench-User-Manual.pdf](docs/EEE106-Virtual-Bench-User-Manual.pdf), a 29-page illustrated guide for students.
+
 **Try it offline:** open `EEE106-Virtual-Lab.html` in any browser. It's a single file with nothing to install.
 `index.html` only forwards to it, so the GitHub Pages address opens the lab directly.
 
@@ -73,6 +75,8 @@ L–C crossover, then observe a bridge rectifier's output with and without an LC
 5. **Check the circuit.** Any problem in your wiring appears under the bench with a suggested fix.
 6. **Record.** Type readings into the tables. *Fill theory*, *Plot*, *Copy CSV* and *Export all results*
    prepare the data for your report.
+
+For a full walk-through with screenshots, read the [user manual](docs/EEE106-Virtual-Bench-User-Manual.pdf).
 
 Your circuit, table entries and quiz answers are saved in your browser. Use *Export circuit* and
 *Export all results* to keep copies or move them to another computer.
