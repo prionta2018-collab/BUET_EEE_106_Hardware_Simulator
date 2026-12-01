@@ -1,0 +1,30 @@
+# Citation metadata for this software. See https://citation-file-format.github.io/
+#
+# TODO (maintainer): replace the author entry below with the real author name(s), e.g.
+#   - family-names: "..."
+#     given-names: "..."
+#     affiliation: "..."      # only if you want an affiliation listed
+#     orcid: "https://orcid.org/..."   # optional
+# Add a `doi:` field only if you archive a release (for example on Zenodo) and receive one.
+cff-version: 1.2.0
+message: "If you use this software in teaching or research, please cite it using these metadata."
+type: software
+title: "EEE 106 Virtual Bench: a browser-based virtual laboratory for Electrical Circuits II"
+abstract: >-
+  An interactive web-based electronics laboratory for undergraduate AC circuit experiments
+  (EEE 106, Electrical Circuits II). Students build circuits on a virtual breadboard and measure
+  them with a function generator, two-channel oscilloscope, multimeter, wattmeters and AC
+  supplies. A phasor (AC steady-state) solver handles linear circuits and a BDF2 transient solver
+  handles diode circuits. The validation approach and its limits are documented in TESTING.md.
+authors:
+  - alias: "prionta2018-collab"
+repository-code: "https://github.com/prionta2018-collab/BUET_EEE_106_Hardware_Simulator"
+url: "https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/"
+version: "1.1.0"
+keywords:
+  - electrical engineering education
+  - virtual laboratory
+  - circuit simulation
+  - AC circuits
+  - oscilloscope
+  - modified nodal analysis
