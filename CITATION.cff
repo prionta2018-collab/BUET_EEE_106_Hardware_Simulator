@@ -17,7 +17,8 @@ abstract: >-
   supplies. A phasor (AC steady-state) solver handles linear circuits and a BDF2 transient solver
   handles diode circuits. The validation approach and its limits are documented in TESTING.md.
 authors:
-  - alias: "prionta2018-collab"
+    - family-names: "Pandit"
+    given-names: "Prionta"
 repository-code: "https://github.com/prionta2018-collab/BUET_EEE_106_Hardware_Simulator"
 url: "https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/"
 version: "1.1.0"
