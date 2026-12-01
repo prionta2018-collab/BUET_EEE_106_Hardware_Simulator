@@ -102,6 +102,15 @@ button{cursor:pointer}
 @media (max-width:640px){.benchwrap{height:min(64vh,88vw)}}
 @media (max-width:640px){.props{left:10px;right:10px;width:auto;top:auto;bottom:46px}}
 .status{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);min-height:20px;align-items:center}
+.diag{display:flex;flex-direction:column;gap:5px}
+.dghead{font-size:12px;font-weight:600;color:var(--warn)}
+.dg{display:flex;gap:9px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;background:var(--warn-soft);color:var(--ink);width:100%}
+.dg.error{background:var(--k-supply-bg);border-color:var(--k-supply)}
+.dg.ok{background:var(--k-semi-bg);border-color:var(--line)}
+.dg b{font-weight:500}
+.dgi{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--panel);background:var(--warn)}
+.dg.error .dgi{background:var(--k-supply)}.dg.ok .dgi{background:var(--k-semi)}
+.dgfix{color:var(--muted);font-size:12px}
 .status .warnmsg{color:var(--warn);background:var(--warn-soft);border-radius:6px;padding:2px 8px;font-weight:500}
 .status .mode{font-family:var(--f-mono);font-size:11.5px;border:1px solid var(--line);border-radius:5px;padding:1px 6px}
 
@@ -229,6 +238,19 @@ table.dt{border-collapse:collapse;font-size:12px;width:100%;font-variant-numeric
 .tblacts button[data-th]{background:var(--k-part-bg);border-color:var(--k-part)}
 .tblacts button[data-plot]{background:var(--k-gen-bg);border-color:var(--k-gen)}
 .tblacts button[data-csv]{background:var(--k-semi-bg);border-color:var(--k-semi)}
+.princ,.quiz{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel)}
+.princ summary,.quiz summary{cursor:pointer;font-family:var(--f-head);font-weight:700;color:var(--k);font-size:14.5px}
+.princ p{margin:6px 0 0;font-size:13px}
+.qq{margin-top:8px;font-size:13px}.qtext{font-weight:500;margin-bottom:4px}
+.qopts{display:flex;flex-wrap:wrap;gap:5px}
+.qopts button{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:4px 9px;font-size:12.5px;text-align:left}
+.qopts button:not(:disabled):hover{border-color:var(--k)}
+.qopts button.right{background:var(--k-semi-bg);border-color:var(--k-semi);font-weight:600}
+.qopts button.wrong{background:var(--k-supply-bg);border-color:var(--k-supply);text-decoration:line-through}
+.qopts button:disabled{color:var(--ink);cursor:default}
+.qwhy{margin-top:4px;font-size:12.5px;border-radius:6px;padding:4px 8px}
+.qwhy.right{background:var(--k-semi-bg)}.qwhy.wrong{background:var(--k-supply-bg)}
+.qscore{margin-top:8px;font-weight:600;display:flex;align-items:center;gap:10px}
 .helpbox{background:var(--k-dmm-bg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .helpbox .eyebrow{color:var(--k-dmm)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -266,6 +288,7 @@ table.dt{border-collapse:collapse;font-size:12px;width:100%;font-variant-numeric
         <div class="zoom"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="zFit">Fit</button></div>
       </div>
       <div class="status" id="status"></div>
+      <div class="diag" id="diag" aria-live="polite"></div>
     </section>
 
     <section class="instgrid" id="instgrid">
@@ -288,10 +311,11 @@ table.dt{border-collapse:collapse;font-size:12px;width:100%;font-variant-numeric
 </div>
 <div id="modal" class="modalbg" hidden></div>
 
-<script>
+<script id="engine">
 'use strict';
+/* ENGINE: pure model and maths. No DOM access in this block (tested headlessly by tests/run-tests.js). */
+const APP_VERSION='1.1.0';
 /* =================== utilities =================== */
-const $=s=>document.querySelector(s);
 const SIP={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,'':1,k:1e3,K:1e3,M:1e6,G:1e9};
 function parseSI(s){
   if(typeof s==='number') return s;
@@ -369,14 +393,33 @@ function freshState(){
   };
 }
 let S=freshState();
-let SEL=null, TOOL='select', VIEW={x:0,y:0,w:VW,h:VH};
-let SIM={res:null,net:null,err:null,warn:[],mtr:{}};
-const HIST=[];
-function snapshot(){return JSON.stringify(S);}
-function pushHist(){HIST.push(snapshot()); if(HIST.length>60) HIST.shift();}
-function undo(){ if(!HIST.length) return; S=JSON.parse(HIST.pop()); SEL=null; afterLoad(); }
-function save(){ try{localStorage.setItem('eee106.bench.v1',snapshot());}catch(e){} }
-
+/* Validate and repair a saved or imported circuit. Unknown parts and malformed entries are dropped;
+   missing settings get their defaults. Throws if the object is not a circuit at all. */
+function normalizeState(o){
+  if(!o||typeof o!=='object'||!Array.isArray(o.parts)) throw new Error('not a circuit');
+  const f=freshState(), num=(v,d)=>Number.isFinite(+v)?+v:d, int=v=>Number.isInteger(+v);
+  const pt=q=>q&&int(q.x)&&int(q.y)?{x:+q.x,y:+q.y}:null;
+  const parts=[]; let maxId=0;
+  for(const p of o.parts){
+    if(!p||!PART_INFO[p.t]) continue;
+    const id=Number.isInteger(p.id)&&p.id>0?p.id:0;
+    if(p.t==='W'){ const pts=(p.pts||[]).map(pt); if(pts.length<2||pts.some(q=>!q)) continue; parts.push({id,t:'W',pts,col:typeof p.col==='string'?p.col:f.wireCol}); }
+    else { const a=pt(p.a), b=pt(p.b); if(!a||(!['GND','BR'].includes(p.t)&&!b)) continue;
+      const v=Object.assign({},DEFAULTS[p.t]||{}); for(const k in (p.v||{})) if(k in v) v[k]=typeof v[k]==='boolean'?!!p.v[k]:(typeof v[k]==='string'?String(p.v[k]):num(p.v[k],v[k]));
+      const q={id,t:p.t,a,name:typeof p.name==='string'?p.name:'',v}; if(b&&!['GND','BR'].includes(p.t)) q.b=b; parts.push(q); }
+    maxId=Math.max(maxId,id);
+  }
+  for(const p of parts) if(!p.id) p.id=++maxId;
+  const S2=f; S2.parts=parts; S2.nextId=Math.max(num(o.nextId,1),maxId+1);
+  if(typeof o.wireCol==='string') S2.wireCol=o.wireCol;
+  for(const k in f.inst) if(o.inst&&k in o.inst) S2.inst[k]=!!o.inst[k];
+  const merge=(dst,src)=>{ if(!src||typeof src!=='object') return; for(const k in dst){ if(!(k in src)) continue;
+    if(Array.isArray(dst[k])) { if(Array.isArray(src[k])) dst[k].forEach((x,i)=>merge(x,src[k][i])); }
+    else if(dst[k]&&typeof dst[k]==='object') merge(dst[k],src[k]);
+    else if(typeof dst[k]==='number') dst[k]=num(src[k],dst[k]); else if(typeof dst[k]==='boolean') dst[k]=!!src[k]; else if(typeof dst[k]==='string') dst[k]=String(src[k]); } };
+  for(const k of ['gen','xfmr','mains','p3','dmm','scope']) merge(S2[k],o[k]);
+  return S2;
+}
 function nameFor(t){
   const pre=PART_INFO[t].pre; if(!pre) return '';
   let n=1; const used=new Set(S.parts.map(p=>p.name));
@@ -403,25 +446,28 @@ const K=p=>p.x+','+p.y;
 
 function buildNet(){
   const uf=new UF(); uf.f('EARTH');
+  const ufNE=new UF();   // same connectivity but WITHOUT the earth links (used to find earth loops)
   const used=new Map(); // key -> count of attachments (pins/terminals)
-  const touch=(p,count=true)=>{const k=K(p); uf.f(k); const bk=boardKey(p.x,p.y); if(bk) uf.u(k,bk); if(count) used.set(k,(used.get(k)||0)+1); return k;};
+  const touch=(p,count=true)=>{const k=K(p); uf.f(k); ufNE.f(k); const bk=boardKey(p.x,p.y); if(bk){ uf.u(k,bk); ufNE.u(k,bk); } if(count) used.set(k,(used.get(k)||0)+1); return k;};
+  const earthed=[];      // points tied to earth: {label, key}
   const T={};
   for(const [id,ins] of Object.entries(INST)) if(S.inst[id]) for(const t of ins.terms) T[id+'.'+t.k]=touch(t,false);
-  if(S.inst.gen && !S.gen.float) uf.u(T['gen.COM'],'EARTH');
-  if(S.inst.scope) uf.u(T['scope.GND'],'EARTH');
-  if(S.inst.mains) uf.u(T['mains.N'],'EARTH');
-  if(S.inst.p3) uf.u(T['p3.N'],'EARTH');
+  const toEarth=(key,label)=>{ uf.u(key,'EARTH'); earthed.push({key,label}); };
+  if(S.inst.gen && !S.gen.float) toEarth(T['gen.COM'],'the generator COM');
+  if(S.inst.scope) toEarth(T['scope.GND'],'the scope ground clip');
+  if(S.inst.mains) toEarth(T['mains.N'],'mains N');
+  if(S.inst.p3) toEarth(T['p3.N'],'3-phase N');
   const PK={};
   for(const p of S.parts){
     const ks=pins(p).map(q=>touch(q)); PK[p.id]=ks;
-    if(p.t==='W'||(p.t==='SW'&&p.v.on)) uf.u(ks[0],ks[1]);
-    if(p.t==='GND') uf.u(ks[0],'EARTH');
+    if(p.t==='W'||(p.t==='SW'&&p.v.on)){ uf.u(ks[0],ks[1]); ufNE.u(ks[0],ks[1]); }
+    if(p.t==='GND') toEarth(ks[0],'ground symbol '+(p.name||''));
   }
   const idx=new Map(); idx.set(uf.f('EARTH'),0); let N=1;
   const nd=k=>{const r=uf.f(k); let i=idx.get(r); if(i===undefined){i=N++; idx.set(r,i);} return i;};
   const newNode=()=>N++;
   const els=[]; let nb=0;
-  const add=e=>{ if((e.k==='V'||e.k==='L')) e.br=nb++; els.push(e); return e; };
+  const add=e=>{ if((e.k==='V'||e.k==='L')) e.br=nb++; els.push(e); return e; };   // e.pid: part id, e.inst: instrument input load
   const series=(a,b,R,src,tag)=>{ const m=newNode(); add({k:'R',a:m,b:a,g:1/R}); add({k:'V',a:m,b,src,tag}); };
   if(S.inst.gen && S.gen.on){
     const g=S.gen, src={w:g.wave,amp:g.vpp/2,f:g.f,ph:0,dc:g.off};
@@ -433,25 +479,27 @@ function buildNet(){
   if(S.inst.p3){ const n=nd(T['p3.N']);
     [['A',0],['B',-120],['C',120]].forEach(([k,ph])=>series(nd(T['p3.'+k]),n,0.05,{w:'sine',amp:S.p3.v*Math.SQRT2,f:50,ph,dc:0},'p3'+k)); }
   if(S.inst.wm){ for(const w of ['W1','W2']){
-      add({k:'V',a:nd(T['wm.'+w+'I+']),b:nd(T['wm.'+w+'I']),src:null,tag:w});
-      add({k:'R',a:nd(T['wm.'+w+'V+']),b:nd(T['wm.'+w+'V']),g:1e-6}); } }
-  if(S.inst.dmm) add({k:'R',a:nd(T['dmm.V']),b:nd(T['dmm.COM']),g:1e-7});
-  if(S.inst.scope){ add({k:'R',a:nd(T['scope.CH1']),b:nd(T['scope.GND']),g:1e-6}); add({k:'R',a:nd(T['scope.CH2']),b:nd(T['scope.GND']),g:1e-6}); }
+      if(nd(T['wm.'+w+'I+'])!==nd(T['wm.'+w+'I'])) add({k:'V',a:nd(T['wm.'+w+'I+']),b:nd(T['wm.'+w+'I']),src:null,tag:w});
+      add({k:'R',a:nd(T['wm.'+w+'V+']),b:nd(T['wm.'+w+'V']),g:1e-6,inst:true}); } }
+  if(S.inst.dmm) add({k:'R',a:nd(T['dmm.V']),b:nd(T['dmm.COM']),g:1e-7,inst:true});
+  if(S.inst.scope){ add({k:'R',a:nd(T['scope.CH1']),b:nd(T['scope.GND']),g:1e-6,inst:true}); add({k:'R',a:nd(T['scope.CH2']),b:nd(T['scope.GND']),g:1e-6,inst:true}); }
   for(const p of S.parts){
     const ks=PK[p.id];
     switch(p.t){
-      case 'R': add({k:'R',a:nd(ks[0]),b:nd(ks[1]),g:1/Math.max(1e-6,p.v.R)}); break;
-      case 'C': add({k:'C',a:nd(ks[0]),b:nd(ks[1]),C:Math.max(0,p.v.C)}); break;
-      case 'L': add({k:'L',a:nd(ks[0]),b:nd(ks[1]),L:Math.max(1e-12,p.v.L),r:Math.max(0,p.v.r||0)}); break;
-      case 'D': add({k:'D',a:nd(ks[0]),b:nd(ks[1])}); break;
-      case 'BR': { const [x1,pl,mi,x2]=ks.map(nd); add({k:'D',a:x1,b:pl}); add({k:'D',a:x2,b:pl}); add({k:'D',a:mi,b:x1}); add({k:'D',a:mi,b:x2}); } break;
-      case 'LAMP': add({k:'R',a:nd(ks[0]),b:nd(ks[1]),g:p.v.W/(p.v.V*p.v.V)}); break;
-      case 'AM': add({k:'V',a:nd(ks[0]),b:nd(ks[1]),src:null,tag:'part'+p.id}); break;
-      case 'VM': add({k:'R',a:nd(ks[0]),b:nd(ks[1]),g:1e-7}); break;
+      // Invalid values are reported by diagnose(); here they are clamped so the solver never sees NaN or 0.
+      case 'R': add({k:'R',a:nd(ks[0]),b:nd(ks[1]),g:1/Math.max(1e-6,fin(p.v.R,1e-6)),pid:p.id}); break;
+      case 'C': add({k:'C',a:nd(ks[0]),b:nd(ks[1]),C:Math.max(0,fin(p.v.C,0)),pid:p.id}); break;
+      case 'L': add({k:'L',a:nd(ks[0]),b:nd(ks[1]),L:Math.max(1e-12,fin(p.v.L,1e-12)),r:Math.max(0,fin(p.v.r,0)),pid:p.id}); break;
+      case 'D': add({k:'D',a:nd(ks[0]),b:nd(ks[1]),pid:p.id}); break;
+      case 'BR': { const [x1,pl,mi,x2]=ks.map(nd); for(const [a,b] of [[x1,pl],[x2,pl],[mi,x1],[mi,x2]]) add({k:'D',a,b,pid:p.id}); } break;
+      case 'LAMP': { const W=Math.max(1e-6,fin(p.v.W,1e-6)), V=Math.max(1e-6,fin(p.v.V,230)); add({k:'R',a:nd(ks[0]),b:nd(ks[1]),g:W/(V*V),pid:p.id}); } break;
+      case 'AM': if(nd(ks[0])!==nd(ks[1])) add({k:'V',a:nd(ks[0]),b:nd(ks[1]),src:null,tag:'part'+p.id,pid:p.id}); break;
+      case 'VM': add({k:'R',a:nd(ks[0]),b:nd(ks[1]),g:1e-7,pid:p.id,inst:true}); break;
     }
   }
-  return {uf,T,PK,N,nb,els,nd,used};
+  return {uf,ufNE,T,PK,N,nb,els,nd,used,earthed};
 }
+function fin(v,d){ v=+v; return Number.isFinite(v)?v:d; }
 
 /* =================== linear solvers =================== */
 function csolve(n,Ar,Ai,br,bi){
@@ -506,6 +554,9 @@ function srcVal(s,t){
 }
 function sourceFreqs(net){ const fs=[]; for(const e of net.els) if(e.k==='V'&&e.src&&e.src.amp>0&&e.src.f>0) fs.push(e.src.f); return fs; }
 
+/* GMIN: a tiny conductance from every node to earth (1 TΩ). It keeps isolated (floating) parts of a
+   circuit solvable without affecting results: its effect is below 1e-6 relative even in 1 MΩ circuits. */
+const GMIN=1e-12;
 function solveP(net){
   const n=net.N-1+net.nb, fset=new Set();
   for(const e of net.els) if(e.k==='V'&&e.src){ if(e.src.amp>0&&e.src.f>0) fset.add(e.src.f); if(e.src.dc) fset.add(0); }
@@ -515,7 +566,7 @@ function solveP(net){
     const w=2*Math.PI*f, Ar=new Float64Array(n*n), Ai=new Float64Array(n*n), br=new Float64Array(n), bi=new Float64Array(n);
     const A=(r,c,vr,vi)=>{ if(r<0||c<0) return; Ar[r*n+c]+=vr; Ai[r*n+c]+=vi; };
     const Y=(a,b,yr,yi)=>{a--;b--; A(a,a,yr,yi);A(b,b,yr,yi);A(a,b,-yr,-yi);A(b,a,-yr,-yi);};
-    for(let i=0;i<net.N-1;i++) A(i,i,1e-9,0);
+    for(let i=0;i<net.N-1;i++) A(i,i,GMIN,0);
     for(const e of net.els){
       if(e.k==='R') Y(e.a,e.b,e.g,0);
       else if(e.k==='C') Y(e.a,e.b,0,w*e.C);
@@ -535,73 +586,101 @@ function solveP(net){
   return {mode:'p',comps,n,N:net.N,fund:fs.length?Math.min(...fs):0};
 }
 
-function solveT(net,win){
+/* Transient solver.
+   Integration: BDF2 (2nd-order Gear), with one Backward-Euler step at start-up and whenever the
+   step size changes. BDF2 is L-stable (no numerical ringing at diode switching) and, unlike
+   Backward Euler, does not visibly damp resonant circuits (see TESTING.md, test T6).
+   Diodes: Shockley model, Newton-Raphson with junction-voltage limiting (pnjlim).
+   Steady state: the circuit is integrated period by period (period = lowest source frequency)
+   until two successive periods agree, then one capture window is recorded. */
+const DIODE={Is:5e-9,n:1.8,Vt:0.025852};
+function solveT(net,win,opts={}){   // opts (tests only): stepScale, minPeriods
   const n=net.N-1+net.nb, fs=sourceFreqs(net);
   const fmin=fs.length?Math.min(...fs):50, fmax=fs.length?Math.max(...fs):50;
   const Tl=1/fmin, Tm=1/fmax;
-  const Is=5e-9, nVt=1.8*0.025852, vcrit=nVt*Math.log(nVt/(Math.SQRT2*Is));
+  const Is=DIODE.Is, nVt=DIODE.n*DIODE.Vt, vcrit=nVt*Math.log(nVt/(Math.SQRT2*Is));
   const D=net.els.filter(e=>e.k==='D'), Cs=net.els.filter(e=>e.k==='C'), Ls=net.els.filter(e=>e.k==='L'), Vs=net.els.filter(e=>e.k==='V');
   const vd=new Float64Array(D.length);
-  let x=new Float64Array(n);
+  let x=new Float64Array(n), xp=new Float64Array(n);   // x: last solution, xp: the one before
   const A0=new Float64Array(n*n), A=new Float64Array(n*n), b=new Float64Array(n), piv=new Int32Array(n);
-  const vOf=(i)=>i?x[i-1]:0;
-  let curDt=-1, linFact=false;
-  const buildA0=(dt)=>{
+  const vOf=(v,i)=>i?v[i-1]:0;
+  let aKey='', linFact=false, lastDt=-1, have2=false, nonConv=0;
+  const buildA0=(dt,ord)=>{
     A0.fill(0);
+    const c0=ord===2?1.5/dt:1/dt;                      // d/dt ≈ c0·x_n − (history)
     const S_=(r,c,v)=>{ if(r<0||c<0) return; A0[r*n+c]+=v; };
     const G=(a,b,g)=>{a--;b--;S_(a,a,g);S_(b,b,g);S_(a,b,-g);S_(b,a,-g);};
-    for(let i=0;i<net.N-1;i++) S_(i,i,1e-9);
+    for(let i=0;i<net.N-1;i++) S_(i,i,GMIN);
     for(const e of net.els){
       if(e.k==='R') G(e.a,e.b,e.g);
-      else if(e.k==='C') G(e.a,e.b,e.C/dt);
-      else if(e.k==='L'||e.k==='V'){ const k=net.N-1+e.br,a=e.a-1,b=e.b-1; S_(a,k,1);S_(b,k,-1);S_(k,a,1);S_(k,b,-1); if(e.k==='L') S_(k,k,-(e.r+e.L/dt)); }
+      else if(e.k==='C') G(e.a,e.b,e.C*c0);
+      else if(e.k==='L'||e.k==='V'){ const k=net.N-1+e.br,a=e.a-1,b=e.b-1; S_(a,k,1);S_(b,k,-1);S_(k,a,1);S_(k,b,-1); if(e.k==='L') S_(k,k,-(e.r+e.L*c0)); }
     }
-    curDt=dt; linFact=false;
+    aKey=dt+':'+ord; linFact=false;
   };
   const pnj=(vn,vo)=>{ if(vn>vcrit&&Math.abs(vn-vo)>2*nVt){ if(vo>0){const arg=1+(vn-vo)/nVt; vn=arg>0?vo+nVt*Math.log(arg):vcrit;} else vn=nVt*Math.log(vn/nVt);} return vn; };
   const step=(t,dt)=>{
-    if(dt!==curDt) buildA0(dt);
+    const ord=(have2&&dt===lastDt)?2:1;
+    if(aKey!==dt+':'+ord) buildA0(dt,ord);
     const rhs=new Float64Array(n);
-    for(const e of Cs){ const g=e.C/dt, v=vOf(e.a)-vOf(e.b); if(e.a) rhs[e.a-1]+=g*v; if(e.b) rhs[e.b-1]-=g*v; }
-    for(const e of Ls){ const k=net.N-1+e.br; rhs[k]=-(e.L/dt)*x[k]; }
+    // history terms: BE  d/dt x ≈ (x_n − x1)/h ;  BDF2  d/dt x ≈ (3x_n − 4x1 + x2)/(2h)
+    for(const e of Cs){ const v1=vOf(x,e.a)-vOf(x,e.b), v2=vOf(xp,e.a)-vOf(xp,e.b);
+      const h=ord===2?e.C*(4*v1-v2)/(2*dt):e.C*v1/dt; if(e.a) rhs[e.a-1]+=h; if(e.b) rhs[e.b-1]-=h; }
+    for(const e of Ls){ const k=net.N-1+e.br; rhs[k]=ord===2?-e.L*(4*x[k]-xp[k])/(2*dt):-(e.L/dt)*x[k]; }
     for(const e of Vs){ const k=net.N-1+e.br; rhs[k]=srcVal(e.src,t); }
+    let xn;
     if(!D.length){
       if(!linFact){ A.set(A0); if(!lufac(n,A,piv)) return false; linFact=true; }
-      b.set(rhs); x=Float64Array.from(lusolve(n,A,piv,b)); return true;
-    }
-    for(let it=0;it<80;it++){
-      A.set(A0); b.set(rhs);
-      for(let d=0;d<D.length;d++){
-        const e=D[d], v=vd[d], ex=Math.exp(Math.min(v/nVt,80));
-        const id=Is*(ex-1), g=Is/nVt*ex+1e-12, ieq=id-g*v, a=e.a-1, c=e.b-1;
-        if(a>=0){A[a*n+a]+=g; b[a]-=ieq;} if(c>=0){A[c*n+c]+=g; b[c]+=ieq;}
-        if(a>=0&&c>=0){A[a*n+c]-=g;A[c*n+a]-=g;}
+      b.set(rhs); xn=Float64Array.from(lusolve(n,A,piv,b));
+    } else {
+      let conv=false;
+      for(let it=0;it<100;it++){
+        A.set(A0); b.set(rhs);
+        for(let d=0;d<D.length;d++){
+          const e=D[d], v=vd[d], ex=Math.exp(Math.min(v/nVt,80));
+          const id=Is*(ex-1), g=Is/nVt*ex+1e-12, ieq=id-g*v, a=e.a-1, c=e.b-1;
+          if(a>=0){A[a*n+a]+=g; b[a]-=ieq;} if(c>=0){A[c*n+c]+=g; b[c]+=ieq;}
+          if(a>=0&&c>=0){A[a*n+c]-=g;A[c*n+a]-=g;}
+        }
+        if(!lufac(n,A,piv)) return false;
+        xn=Float64Array.from(lusolve(n,A,piv,b));
+        let ok=true;
+        for(let d=0;d<D.length;d++){
+          const e=D[d], vn=vOf(xn,e.a)-vOf(xn,e.b), vl=pnj(vn,vd[d]);
+          if(Math.abs(vn-vd[d])>1e-6+1e-4*Math.abs(vd[d])) ok=false;
+          vd[d]=vl;
+        }
+        if(ok&&it>0){conv=true;break;}
       }
-      if(!lufac(n,A,piv)) return false;
-      const xn=lusolve(n,A,piv,b);
-      let conv=true;
-      for(let d=0;d<D.length;d++){
-        const e=D[d], vn=(e.a?xn[e.a-1]:0)-(e.b?xn[e.b-1]:0), vl=pnj(vn,vd[d]);
-        if(Math.abs(vn-vd[d])>1e-6+1e-4*Math.abs(vd[d])) conv=false;
-        vd[d]=vl;
-      }
-      x=Float64Array.from(xn);
-      if(conv&&it>0) break;
+      if(!conv) nonConv++;
     }
+    xp=x; x=xn; lastDt=dt; have2=true;
     return true;
   };
-  // settle
-  const tS=30*Tl; let dtS=Tm/200, nS=Math.ceil(tS/dtS);
-  if(nS>12000){nS=12000; dtS=tS/nS;}
-  let t=0;
-  for(let i=0;i<nS;i++){ t+=dtS; if(!step(t,dtS)) return {err:'short'}; }
-  // capture
-  const Tc=Math.max(win,Tl)+Tl; let dtc=Math.min(Tm/250,win/1000), nC=Math.ceil(Tc/dtc);
-  if(nC>20000){nC=20000; dtc=Tc/nC;}
+  // ---- settle: whole periods of the lowest source frequency until two periods agree
+  const sc=opts.stepScale||1, minP=opts.minPeriods||5;
+  const nPer=Math.max(50,Math.min(4000,Math.round(200*Tl/Tm)))*sc;     // steps per settle period
+  const dtS=Tl/nPer, maxSteps=80000*sc+nPer*minP;
+  let t=0, steps=0, periods=0, settled=false, lastDev=Infinity;
+  const nodeCount=net.N-1;
+  while(steps<maxSteps){
+    const x0=x.slice(0,nodeCount); let amp=0;
+    for(let i=0;i<nPer;i++){ t+=dtS; steps++; if(!step(t,dtS)) return {err:'short'}; for(let k=0;k<nodeCount;k++) amp=Math.max(amp,Math.abs(x[k])); }
+    periods++;
+    let dev=0; for(let k=0;k<nodeCount;k++) dev=Math.max(dev,Math.abs(x[k]-x0[k]));
+    lastDev=dev/(amp+1e-9);
+    if(periods>=minP&&lastDev<2e-5){settled=true;break;}
+  }
+  // ---- capture: an exact whole number of steps per lowest-frequency period
+  const Tc=Math.max(win,Tl)+Tl;
+  let perStep=Math.ceil(Tl/Math.min(Tm/250,win/1000))*sc;
+  let nC=Math.ceil(Tc/(Tl/perStep)*(1-1e-12));
+  if(nC>20000){ perStep=Math.max(20,Math.floor(20000*Tl/Tc)); nC=Math.ceil(Tc/(Tl/perStep)); }
+  const dtc=Tl/perStep;
   const xs=new Float64Array((nC+1)*n); xs.set(x,0);
   for(let i=1;i<=nC;i++){ t+=dtc; if(!step(t,dtc)) return {err:'short'}; xs.set(x,i*n); }
-  const nP=Math.floor(nC*dtc/Tl+1e-9); const nI=nP>=1?Math.max(2,Math.round(nP*Tl/dtc)):nC;
-  return {mode:'t',xs,n,N:net.N,dt:dtc,nC,nI,Tl,Tc:nC*dtc,fund:fmin,t0abs:t-nC*dtc};
+  const nP=Math.floor(nC/perStep); const nI=nP>=1?nP*perStep:nC;
+  return {mode:'t',xs,n,N:net.N,dt:dtc,nC,nI,Tl,Tc:nC*dtc,fund:fmin,t0abs:t-nC*dtc,settled,settleDev:lastDev,settlePeriods:periods,nonConv};
 }
 
 /* =================== signals =================== */
@@ -652,31 +731,153 @@ function sfreq(s){
   return (cr-1)/((last-first)*s.dt);
 }
 const ZERO={k:'p',terms:[]};
+function ZERO_LIKE(res){ return res.mode==='p'?{k:'p',terms:res.comps.map(c=>({w:c.w,re:0,im:0}))}:{k:'t',d:new Float64Array(res.nC+1),dt:res.dt,nI:res.nI}; }
 
-/* =================== simulation pipeline =================== */
-let simTimer=null;
-function invalidate(delay=25){ clearTimeout(simTimer); simTimer=setTimeout(runSim,delay); }
+/* =================== simulation core =================== */
 function needsTran(net){ return net.els.some(e=>e.k==='D'||(e.k==='V'&&e.src&&e.src.w!=='sine'&&e.src.amp>0)); }
-function runSim(){
-  const t0=performance.now();
-  const net=buildNet(); SIM={res:null,net,err:null,warn:[],mtr:{},tran:false};
+/* Run one simulation of the current state S. Returns {net,res,err,warn,diag,mtr,tran}. */
+function simulate(){
+  const net=buildNet(); const out={res:null,net,err:null,warn:[],diag:[],mtr:{},tran:false};
   let res;
-  try{ SIM.tran=needsTran(net); res=SIM.tran?solveT(net,10*S.scope.tdiv):solveP(net); }catch(e){ res={err:'fail'}; console.error(e); }
-  if(res.err){ SIM.err=res.err==='short'?'Short circuit: a voltage source (generator, transformer or supply) is shorted, or two sources are in parallel. Check the wiring.':'The solver could not converge on this circuit.'; }
-  else { SIM.res=res; computeMeters(net,res); }
-  SIM.ms=performance.now()-t0;
-  renderParts(); drawScope(); renderReadouts(); renderStatus(); save();
+  try{ out.tran=needsTran(net); res=out.tran?solveT(net,10*S.scope.tdiv):solveP(net); }catch(e){ res={err:'fail',detail:String(e)}; }
+  if(res.err){ out.detail=res.detail; out.err=res.err==='short'?(explainSingular(net)||'Short circuit: a voltage source (generator, transformer or supply) is shorted, or two sources are in parallel. Check the wiring.'):'The solver could not converge on this circuit.'; }
+  else { out.res=res; computeMeters(net,res,out); }
+  out.diag=diagnose(net,out.res).concat(out.warn.map(w=>({lvl:'warn',msg:w,fix:'',ids:[]})));
+  return out;
 }
-function computeMeters(net,res){
-  const M=SIM.mtr;
+/* =================== circuit diagnostics ===================
+   Each finding: {lvl:'error'|'warn', msg, fix, ids:[part ids to highlight]}.
+   Rule: only report things that are wrong. An isolated (floating) circuit is fine; it is only a
+   problem when an EARTHED instrument (the scope) is used to measure it. */
+function partLabel(p){ return (p.name?p.name+' ':'')+'('+PART_INFO[p.t].name.toLowerCase()+')'; }
+function terminalAt(x,y,includeHidden){
+  for(const [id,ins] of Object.entries(INST)) if(includeHidden||S.inst[id]) for(const t of ins.terms) if(t.x===x&&t.y===y) return {id,t,label:INST_NAMES[id]+' '+(t.l||t.k)};
+  return null;
+}
+function locName(q){ const t=terminalAt(q.x,q.y,true); if(t) return t.label; const hn=holeName(q.x,q.y); return hn?('hole '+hn):'an off-board point ('+q.x+','+q.y+')'; }
+const SRC_LABEL={gen:'the function generator output (OUT–COM)',xfmr:'the transformer secondary (S1–S2)',mains:'the mains supply (L–N)',
+  p3A:'phase A of the 3-phase supply',p3B:'phase B of the 3-phase supply',p3C:'phase C of the 3-phase supply',
+  W1:'wattmeter W1’s current coil (±I–I)',W2:'wattmeter W2’s current coil (±I–I)'};
+function elemLabel(e){ if(e.pid!=null){ const p=S.parts.find(q=>q.id===e.pid); if(p) return partLabel(p); } return SRC_LABEL[e.tag]||'a source'; }
+/* When the matrix is singular, find the zero-impedance loop responsible (sources, ammeters, wattmeter current coils). */
+function explainSingular(net){
+  const uf=new UF();
+  for(const e of net.els){ if(e.k!=='V') continue;
+    // a source with an internal resistance is stamped from an internal node, so it can never form the loop
+    if(uf.f(e.a)===uf.f(e.b)){
+      const who=elemLabel(e);
+      if(e.tag==='gen') return 'Short circuit: '+who+' is connected straight back to itself through wires, switches or meters. Check that OUT and COM go to different points of the circuit.';
+      if(/^W[12]$/.test(e.tag)) return 'Short circuit: '+who+' closes a zero-resistance loop with a source. The current coil must be in series with the load, not across the supply.';
+      if(e.pid!=null) return 'Short circuit: '+who+' is connected across a source or closes a loop of meters. An ammeter has (almost) zero resistance; it must be in series with the load.';
+      return 'Short circuit: '+who+' is shorted or in parallel with another source.';
+    }
+    uf.u(e.a,e.b);
+  }
+  return null;
+}
+function diagnose(net,res){
+  const D=[]; const add=(lvl,msg,fix,ids=[])=>D.push({lvl,msg,fix,ids});
+  // 1. invalid values
+  const bad=(v,min,strict)=>!(Number.isFinite(+v)&&(strict?+v>min:+v>=min));
   for(const p of S.parts){
-    if(p.t==='AM'){ const e=net.els.find(x=>x.tag==='part'+p.id); if(e){ const s=sigBr(res,e.br); M[p.id]={v:p.v.mode==='DC'?smean(s):srms(s),u:'A'}; } }
+    const v=p.v||{}; let why='';
+    if(p.t==='R'&&bad(v.R,0,true)) why='resistance must be greater than 0 Ω';
+    if(p.t==='C'&&bad(v.C,0,true)) why='capacitance must be greater than 0 F';
+    if(p.t==='L'&&bad(v.L,0,true)) why='inductance must be greater than 0 H';
+    if(p.t==='L'&&bad(v.r||0,0,false)) why='winding resistance cannot be negative';
+    if(p.t==='LAMP'&&(bad(v.W,0,true)||bad(v.V,0,true))) why='rated power and rated voltage must be greater than 0';
+    if(why) add('error',partLabel(p)+': '+why+'.','Select it and type a valid value, e.g. 100, 4.7k, 100n, 2.6m.',[p.id]);
+  }
+  if(S.inst.gen&&S.gen.on&&(bad(S.gen.f,0,true)||bad(S.gen.vpp,0,false))) add('error','Function generator: frequency must be above 0 Hz and amplitude cannot be negative.','Correct the values on the generator panel.');
+  // 2. local attachments (what else sits in the same breadboard strip / at the same point)
+  const loc=new Map(); const lk=q=>boardKey(q.x,q.y)||('pt'+q.x+','+q.y);
+  const put=(q,who)=>{ const k=lk(q); if(!loc.has(k)) loc.set(k,[]); loc.get(k).push(who); };
+  for(const [id,ins] of Object.entries(INST)) if(S.inst[id]) for(const t of ins.terms) put(t,{term:id+'.'+t.k});
+  for(const p of S.parts) pins(p).forEach((q,i)=>put(q,{pid:p.id,i}));
+  for(const p of S.parts){
+    pins(p).forEach((q,i)=>{
+      if(p.t==='GND') return;
+      const others=(loc.get(lk(q))||[]).filter(w=>!(w.pid===p.id&&w.i===i));
+      if(others.length) return;
+      const ht=terminalAt(q.x,q.y,true);
+      if(p.t==='W'){
+        if(ht&&!S.inst[ht.id]) add('warn','A wire ends on the '+ht.label+' post, but the '+INST_NAMES[ht.id].toLowerCase()+' is not on the bench.','Turn it on in the “On the bench” row, or move the wire end.',[p.id]);
+        else add('warn','A wire end at '+locName(q)+' is not connected to anything.','Drag the wire’s end handle onto a hole, a terminal post or another part’s leg, or delete the wire.',[p.id]);
+      } else add('warn',partLabel(p)+': the leg at '+locName(q)+' is not connected to anything.','Connect that leg with a wire, or move the part so the leg shares a column with the next part.',[p.id]);
+    });
+  }
+  // 3. parts shorted out (both legs on the same electrical point)
+  for(const p of S.parts){
+    if(['W','SW','GND'].includes(p.t)) continue;
+    const ks=net.PK[p.id], r=ks.map(k=>net.uf.f(k));
+    if(p.t==='BR'){ if(new Set(r).size<4) add('warn',partLabel(p)+' has two of its pins connected together, which shorts part of the bridge.','Each of the four pins must be in its own column (they are when placed with one click).',[p.id]); continue; }
+    if(r[0]===r[1]&&net.ufNE.f(ks[0])!==net.ufNE.f(ks[1])){
+      add('warn',partLabel(p)+' is short-circuited through the earth: one leg goes to one earthed instrument terminal and the other leg to another.','See the earth-loop message below.',[p.id]); continue; }
+    if(r[0]===r[1]){ const hn=holeName(pins(p)[0].x,pins(p)[0].y);
+      add('warn',partLabel(p)+' is short-circuited: both legs are on the same connected point'+(hn?' (for example both in the strip of '+hn+', or joined by a wire)':'')+'.',
+        p.t==='AM'?'An ammeter is inserted by breaking the circuit: its two legs must be on the two sides of the break.':'Move one leg to a different column, or across the centre groove.',[p.id]); }
+  }
+  // 4. ammeters / wattmeter current coils across an element or a source (they must be in series)
+  const pair=(a,b)=>a<b?a+'-'+b:b+'-'+a;
+  const srcPairs=[]; const T=net.T;
+  if(S.inst.gen) srcPairs.push([net.nd(T['gen.OUT']),net.nd(T['gen.COM']),'the function generator']);
+  if(S.inst.xfmr) srcPairs.push([net.nd(T['xfmr.S1']),net.nd(T['xfmr.S2']),'the transformer secondary']);
+  if(S.inst.mains) srcPairs.push([net.nd(T['mains.L']),net.nd(T['mains.N']),'the mains supply']);
+  if(S.inst.p3) for(const k of ['A','B','C']) srcPairs.push([net.nd(T['p3.'+k]),net.nd(T['p3.N']),'phase '+k+' of the 3-phase supply']);
+  for(const m of net.els.filter(e=>e.k==='V'&&!e.src)){
+    const pk=pair(m.a,m.b);
+    const twin=net.els.find(e=>e!==m&&!e.inst&&e.k!=='V'&&pair(e.a,e.b)===pk&&e.pid!==m.pid);
+    const src=srcPairs.find(([a,b])=>pair(a,b)===pk);
+    if(twin||src){ const who=elemLabel(m);
+      add('warn',who.charAt(0).toUpperCase()+who.slice(1)+' is connected in parallel with '+(src?src[2]:elemLabel(twin))+'. It shorts it out and its reading is meaningless.',
+        'Meters that measure current go in series: break the circuit and connect the meter across the gap.',[m.pid,twin&&twin.pid].filter(x=>x!=null)); }
+  }
+  // 5. voltmeter / multimeter in series (a point shared only with one part and nothing else)
+  const att=new Map(); const addAtt=(k,w)=>{ const r=net.uf.f(k); if(!att.has(r)) att.set(r,[]); att.get(r).push(w); };
+  for(const p of S.parts) if(p.t!=='W') net.PK[p.id].forEach((k,i)=>addAtt(k,{pid:p.id,t:p.t}));
+  for(const [id,ins] of Object.entries(INST)) if(S.inst[id]) for(const t of ins.terms) addAtt(net.T[id+'.'+t.k],{term:id+'.'+t.k,used:!!net.used.get(net.T[id+'.'+t.k])});
+  const realOthers=(k,self)=>(att.get(net.uf.f(k))||[]).filter(w=>!(w.pid!=null&&w.pid===self.pid&&self.pid!=null)&&!(w.term&&w.term===self.term)&&!(w.term&&!w.used));
+  const earthRoot=net.uf.f('EARTH');
+  const seriesCheck=(k,self,label,ids)=>{
+    if(net.uf.f(k)===earthRoot) return;
+    const o=realOthers(k,self);
+    if(o.length===1&&o[0].pid!=null&&['R','C','L','LAMP','D','AM'].includes(o[0].t)){
+      const other=S.parts.find(q=>q.id===o[0].pid);
+      add('warn',label+' seems to be in series with '+partLabel(other)+': they share a point that connects to nothing else.','A voltmeter measures across a part: put its two leads on the two ends of the part.',ids.concat([other.id])); }
+  };
+  for(const p of S.parts) if(p.t==='VM') net.PK[p.id].forEach(k=>seriesCheck(k,{pid:p.id},partLabel(p),[p.id]));
+  if(S.inst.dmm&&net.used.get(T['dmm.V'])&&net.used.get(T['dmm.COM'])) for(const tk of ['dmm.V','dmm.COM']) seriesCheck(T[tk],{term:tk},'The multimeter',[]);
+  // 6. earthed instrument measuring a circuit with no path to earth
+  if(S.inst.scope){
+    const g=new UF(); for(let i=0;i<net.N;i++) g.f(i);
+    for(const e of net.els) if(!e.inst) g.u(e.a,e.b);
+    for(const ch of ['CH1','CH2']){ const k=T['scope.'+ch]; if(!net.used.get(k)) continue;
+      const n=net.nd(k); if(n!==0&&g.f(n)!==g.f(0))
+        add('warn','Scope '+ch+' is connected to a circuit that has no connection to the scope ground (earth), so its reading is not meaningful.','Clip the scope GND to the reference point of that circuit (usually its − rail or the source’s return).'); }
+  }
+  // 7. earth loop: two earthed terminals attached to different points of the circuit
+  const live=net.earthed.filter(e=>e.label.startsWith('ground symbol')||net.used.get(e.key));
+  const groups=new Map(); for(const e of live){ const r=net.ufNE.f(e.key); if(!groups.has(r)) groups.set(r,[]); groups.get(r).push(e); }
+  if(groups.size>1){ const g=[...groups.values()].map(a=>a[0].label);
+    add('warn','Earth loop: '+g.slice(0,-1).join(', ')+' and '+g[g.length-1]+(g.length===2?' are both':' are all')+' earthed but attached to different points of the circuit. Through the earth they are joined, which shorts whatever lies between those points.',
+      'Put the scope ground clip on the same point as the generator COM, or set the generator COM to Floating (as in Expt 1 Fig 4).'); }
+  // 8. solver health (transient)
+  if(res&&res.mode==='t'){
+    if(res.settled===false) add('warn','The circuit had not fully reached steady state when the readings were taken (change between periods: '+(res.settleDev*100).toPrecision(2)+' %).','Readings may still be drifting. Lowering a very large time constant (big L/R or RC) helps.');
+    if(res.nonConv>0) add('warn','The diode solver did not fully converge at '+res.nonConv+' time steps.','Results near those instants may be inaccurate. Check for unusual diode connections.');
+  }
+  return D;
+}
+function computeMeters(net,res,out){
+  const M=out.mtr;
+  for(const p of S.parts){
+    if(p.t==='AM'){ const e=net.els.find(x=>x.tag==='part'+p.id); const s=e?sigBr(res,e.br):ZERO_LIKE(res); M[p.id]={v:p.v.mode==='DC'?smean(s):srms(s),u:'A'}; }
     else if(p.t==='VM'||p.t==='LAMP'){ const k=net.PK[p.id]; const s=sigNodes(res,net.nd(k[0]),net.nd(k[1]));
       if(p.t==='VM') M[p.id]={v:p.v.mode==='DC'?smean(s):srms(s),u:'V'};
       else { const vr=srms(s), Pw=vr*vr*p.v.W/(p.v.V*p.v.V); M[p.id]={v:Pw,u:'W',bright:clamp(Pw/p.v.W,0,1.2),vr}; } }
   }
   if(S.inst.wm) for(const w of ['W1','W2']){
-    const e=net.els.find(x=>x.tag===w); const si=sigBr(res,e.br);
+    const e=net.els.find(x=>x.tag===w); const si=e?sigBr(res,e.br):ZERO_LIKE(res);
     const sv=sigNodes(res,net.nd(net.T['wm.'+w+'V+']),net.nd(net.T['wm.'+w+'V']));
     M[w]={P:sprod(sv,si),I:srms(si),V:srms(sv)};
   }
@@ -684,11 +885,258 @@ function computeMeters(net,res){
     const s=sigNodes(res,net.nd(net.T['dmm.V']),net.nd(net.T['dmm.COM']));
     M.dmm={conn:!!conn,ac:sac(s),dc:smean(s),f:sfreq(s)}; }
   const srcI=tag=>{const e=net.els.find(x=>x.tag===tag); return e?srms(sigBr(res,e.br)):0;};
-  if(S.inst.gen&&S.gen.on){ const I=srcI('gen'); M.gen={I}; if(I>0.6) SIM.warn.push('Generator is delivering '+fmtSI(I,'A')+' rms. A real bench generator cannot, so expect lower readings in the lab.'); }
-  for(const tg of ['mains','p3A','p3B','p3C','xfmr']){ const I=srcI(tg); if(I>(tg==='xfmr'?3:16)) SIM.warn.push((tg==='xfmr'?'Transformer':'Supply')+' current is '+fmtSI(I,'A')+'. In the lab this would blow the fuse or trip the breaker.'); }
+  if(S.inst.gen&&S.gen.on){ const I=srcI('gen'); M.gen={I}; if(I>0.6) out.warn.push('Generator is delivering '+fmtSI(I,'A')+' rms. A real bench generator cannot, so expect lower readings in the lab.'); }
+  for(const tg of ['mains','p3A','p3B','p3C','xfmr']){ const I=srcI(tg); if(I>(tg==='xfmr'?3:16)) out.warn.push((tg==='xfmr'?'Transformer':'Supply')+' current is '+fmtSI(I,'A')+'. In the lab this would blow the fuse or trip the breaker.'); }
   if(S.inst.scope){ M.scope=[0,1].map(i=>{ const tk=net.T['scope.CH'+(i+1)]; return {conn:!!net.used.get(tk),sig:sigNodes(res,net.nd(tk),0)}; }); }
 }
 
+/* =================== presets =================== */
+function base(inst){ S.parts=[]; S.nextId=1; S.inst=Object.assign({gen:false,scope:true,dmm:true,xfmr:false,mains:false,p3:false,wm:false},inst); }
+const add=(t,a,b,v)=>{const p=mkPart(t,a,b,v); S.parts.push(p); return p;};
+const wire=(pts,col)=>S.parts.push(mkWire(pts,col));
+const RED='#d0342c',BLK='#26292b',YEL='#e8b923',CYN='#1fa5c9',GRN='#2e9e4f',BLU='#2f5fd0',ORG='#e07b24',WHT='#e9e9e9';
+function genTo(cfg,comToRail=true){ Object.assign(S.gen,{wave:'sine',on:true,rout:0,float:false,off:0},cfg);
+  wire([[7,5],[9,5],[9,3],[11,3]],RED); if(comToRail) wire([[7,7],[8,7],[8,19],[11,19]],BLK); }
+function scopeStd(ch1toRail=true){ if(ch1toRail) wire([[63,5],[62,5],[62,3],[60,3]],YEL); wire([[63,11],[62,11],[62,19],[60,19]],BLK); }
+const ch2Gap=(x,y=10)=>wire([[63,8],[61,8],[61,11],[x,11],[x,y]],CYN);
+const scopeMode=(m,cpl='DC')=>{ S.scope.mode=m; S.scope.ch.forEach(c=>{c.cpl=cpl;c.inv=false;c.on=true;}); S.scope.cur='off'; };
+const PRESETS={
+  e1f1(){ base({gen:true}); genTo({f:500,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
+    add('R',h('b',10),h('b',14),{R:1}); add('C',h('c',14),h('c',18),{C:47e-6}); wire([[28,10],[28,19]],BLK); ch2Gap(24); scopeMode('DUAL'); },
+  e1f2(){ base({gen:true}); genTo({f:1000,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
+    add('R',h('b',10),h('b',14),{R:1}); add('L',h('c',14),h('c',18),{L:2.6e-3,r:0.6}); wire([[28,10],[28,19]],BLK); ch2Gap(24); scopeMode('DUAL'); },
+  e1f3a(){ seriesRLC(['R','L','C']); }, e1f3b(){ seriesRLC(['R','C','L']); }, e1f3c(){ seriesRLC(['C','L','R']); },
+  e1f4(){ base({gen:true}); genTo({f:1000,vpp:5,float:true},false); scopeStd();
+    wire([[7,7],[8,7],[8,16],[13,16]],BLK); add('R',h('g',3),h('g',7),{R:1}); wire([[17,16],[17,19]],BLK);
+    const br=(c,t,v)=>{ const x=BX+c-1; wire([[x,3],[x,6]],RED); add(t,h('b',c),h('b',c+4),v); wire([[x+4,10],[x+4,12]],GRN); add('R',h('g',c+4),h('g',c+8),{R:1}); wire([[x+8,16],[x+8,19]],BLK); };
+    br(10,'R',{R:1000}); br(20,'C',{C:47e-6}); br(30,'L',{L:2.6e-3,r:0.6});
+    wire([[63,8],[61,8],[61,17],[24,17],[24,15]],CYN); scopeMode('DUAL'); },
+  e2(){ base({gen:true}); genTo({f:1000,vpp:4}); scopeStd(); wire([[20,3],[20,6]],RED);
+    add('C',h('b',10),h('b',14),{C:100e-9}); add('L',h('c',14),h('c',18),{L:9.6e-3,r:0}); add('R',h('d',18),h('d',22),{R:330}); wire([[32,10],[32,19]],BLK); ch2Gap(28); scopeMode('DUAL'); },
+  e3f1(){ base({mains:true,wm:true,scope:false,dmm:true}); S.mains.v=230;
+    wire([[7,20],[10,20],[10,19],[11,19]],BLU); wire([[7,18],[9,18],[9,24],[24,24]],ORG);
+    wire([[26,24],[26,21],[22,21],[22,16]],ORG); add('AM',h('i',12),h('i',16)); wire([[26,16],[26,18]],ORG);
+    wire([[28,24],[28,18]],RED); wire([[30,24],[30,19]],BLK);
+    [[22,true],[28,false],[34,false]].forEach(([c,on])=>{ const x=BX+c-1; add('SW',{x,y:18},{x,y:16},{on}); add('LAMP',h('i',c),h('i',c+4),{W:100,V:230}); wire([[x+4,16],[x+4,19]],BLU); });
+    wire([[50,18],[50,16]],ORG); add('VM',h('i',40),h('i',44)); wire([[54,16],[54,19]],BLU); },
+  e3f2(){ base({p3:true,wm:true,scope:false,dmm:true}); S.p3.v=230;
+    wire([[13,24],[13,22],[24,22],[24,24]],ORG); wire([[17,24],[17,26],[34,26],[34,24]],WHT);
+    wire([[28,24],[26,24]],RED); wire([[38,24],[36,24]],RED);
+    wire([[30,24],[30,25],[15,25],[15,24]],BLK); wire([[40,24],[40,27],[15,27],[15,24]],BLK);
+    wire([[26,24],[26,20],[20,20],[20,16]],ORG); wire([[15,24],[15,21],[30,21],[30,16]],BLK); wire([[36,24],[36,20],[40,20],[40,16]],WHT);
+    [[10,'a'],[20,'b'],[30,'c']].forEach(([c])=>{ const x=BX+c-1; add('AM',h('h',c),h('h',c+4)); add('LAMP',h('f',c+4),h('e',c+4),{W:100,V:230}); wire([[x+4,6],[x+4,4]],BLU); });
+    wire([[50,4],[50,6]],BLU); add('AM',h('b',40),h('b',44)); add('SW',h('c',44),h('c',48),{on:true}); wire([[58,10],[61,10],[61,28],[19,28],[19,24]],BLU); },
+  e3f3(){ base({gen:true}); genTo({f:50,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
+    add('R',h('b',10),h('b',14),{R:20}); add('L',h('c',14),h('c',18),{L:20e-3,r:0}); add('R',h('d',18),h('d',22),{R:1}); wire([[32,10],[32,19]],BLK); ch2Gap(28); scopeMode('DUAL'); },
+  e3f4(){ PRESETS.e3f3(); add('C',{x:28,y:3},h('a',18),{C:47e-6}); },
+  e4f2(){ base({gen:true}); genTo({f:100,vpp:2}); scopeStd();
+    wire([[20,3],[20,6]],RED); add('C',h('b',10),h('b',14),{C:260e-9}); add('R',h('c',14),h('c',18),{R:100}); wire([[28,10],[28,19]],BLK);
+    wire([[36,3],[36,6]],RED); add('L',h('b',26),h('b',30),{L:2.6e-3,r:0}); add('R',h('c',30),h('c',34),{R:100}); wire([[44,10],[44,19]],BLK);
+    ch2Gap(24); scopeMode('DUAL'); },
+  e4f3(){ rectBase(); add('R',h('i',16),h('i',22),{R:100}); wire([[32,16],[32,19]],BLK); wire([[63,5],[61,5],[61,17],[26,17],[26,16]],YEL); },
+  e4f4(){ rectBase(); add('L',h('i',16),h('i',20),{L:2.6e-3,r:0}); add('C',h('h',20),h('h',24),{C:220e-6}); wire([[34,16],[34,19]],BLK);
+    add('R',h('g',20),h('g',28),{R:100}); wire([[38,16],[38,19]],BLK); wire([[63,5],[61,5],[61,17],[30,17],[30,16]],YEL); },
+};
+function seriesRLC(order){
+  base({gen:true}); genTo({f:1000,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
+  const v={R:{R:1},L:{L:2.6e-3,r:0.6},C:{C:47e-6}};
+  add(order[0],h('b',10),h('b',14),v[order[0]]); add(order[1],h('c',14),h('c',18),v[order[1]]); add(order[2],h('d',18),h('d',22),v[order[2]]);
+  wire([[32,10],[32,19]],BLK); ch2Gap(28); scopeMode('DUAL');
+}
+function rectBase(){
+  base({xfmr:true,gen:false}); S.xfmr.vrms=12; scopeStd(false);
+  add('BR',{x:25,y:12});
+  wire([[7,12],[9,12],[9,21],[25,21],[25,16]],YEL); wire([[7,14],[8,14],[8,22],[28,22],[28,16]],YEL);
+  wire([[27,16],[27,19]],BLK);
+  scopeMode('CH1'); S.scope.trig.src=0;
+}
+/* =================== lab sheet =================== */
+const num=s=>parseSI(s);
+function e4dev(r){ const th=num(r[1]),ex=num(r[3]),ta=num(r[2]),ea=num(r[4]);
+  if(r[3]!==''&&th>0&&isFinite(ex)) r[5]=((ex-th)/th*100).toFixed(2);
+  if(r[4]!==''&&isFinite(ta)&&isFinite(ea)) r[6]=wrap180(ea-ta).toFixed(2); }
+const TH={ // theory helpers from the handout component values
+  e4(f,which){ const R=100,C=260e-9,L=2.6e-3,w=2*Math.PI*f; let hr,hi;
+    if(which===1){ [hr,hi]=cdiv(R,0,R,-1/(w*C)); } else { [hr,hi]=cdiv(R,0,R,w*L); }
+    return [2*Math.hypot(hr,hi),deg(Math.atan2(hi,hr))]; },
+};
+const EXPTS=[
+ {id:'e1',tab:'Expt 1',title:'Reactance of L and C; series and parallel RLC',sub:'Measure C and L from their reactance, observe waveforms, draw phasors and verify KVL and KCL.',
+  setups:[
+   {t:'Part A · Fig 1, measure C',presets:[['e1f1','Load circuit']],steps:[
+     'Generator: 5 Vpp sine. Circuit: generator → R1 (1 Ω) → C1 (47 µF) → ground. CH1 shows Vs, CH2 shows VC.',
+     'Wire the multimeter: VΩ to column 14 (top half), COM to column 18. That reads VC,rms. Move VΩ to column 10 and COM to 14 to read VR,rms. Then IC,rms = VR,rms / 1 Ω.',
+     'Repeat at 0.5, 1, 1.5 and 2 kHz (type the frequency into the generator). C(exp) and % deviation fill in by themselves.']},
+   {t:'Part A · Fig 2, measure L',presets:[['e1f2','Load circuit']],steps:[
+     'Same layout with L1 (2.6 mH, 0.6 Ω winding resistance) in place of the capacitor.',
+     'Measure VL,rms across L1 and VR,rms across R1 with the multimeter at 1, 1.5, 2 and 4 kHz.',
+     'The 0.6 Ω winding resistance makes |Z| slightly larger than XL, so L(exp) = V/(2πfI) reads high. At 1–4 kHz the effect is under 0.1 %; at 100 Hz it would be about 6.5 %.']},
+   {t:'Part B · Fig 3, series RLC at 1 kHz',presets:[['e1f3a','(a) CH2 = VC'],['e1f3b','(b) CH2 = VL'],['e1f3c','(c) CH2 = VR = I']],steps:[
+     'Each layout puts a different element at the grounded end, so CH2 shows VC, VL or VR (= I, since R = 1 Ω).',
+     'Use Dual mode. Turn on Time cursors, put one on a CH1 peak and one on the nearest CH2 peak: φ = Δt × f × 360°.',
+     'Fill the series table, then check KVL: the phasor sum VR + VL + VC should equal Vs, not the arithmetic sum.']},
+   {t:'Part B · Fig 4, parallel RLC',presets:[['e1f4','Load circuit']],steps:[
+     'Each branch returns to ground through its own 1 Ω sense resistor, so the voltage across it equals the branch current.',
+     'CH2 starts on iR (column 14, bottom half). Select the cyan wire and drag its end handle to column 24 for iC, column 34 for iL, and column 3 for the total current iin (press INV on CH2 for that one).',
+     'The generator COM is set to Floating here. With an earthed COM the scope ground would short the 1 Ω source-sense resistor. Try it to see why.',
+     'Verify KCL: iR + iC + iL (as phasors) = iin.']},
+  ],
+  tables:[
+   {id:'e1t1',title:'Table 1 · Measurement of capacitance',cols:['Freq (Hz)','C','Vs,rms (V)','VC,rms (V)','IC,rms (A)','C (exp)','% Dev'],rows:[['500','47µ'],['1000','47µ'],['1500','47µ'],['2000','47µ']],calc:[5,6],
+    fn(r){const f=num(r[0]),C=num(r[1]),V=num(r[3]),I=num(r[4]); if(f>0&&V>0&&I>0){const Ce=I/(2*Math.PI*f*V); r[5]=fmtSI(Ce,'F',4); r[6]=C>0?((Ce-C)/C*100).toFixed(2):'';}}},
+   {id:'e1t2',title:'Table 2 · Measurement of inductance',cols:['Freq (Hz)','L','Vs,rms (V)','VL,rms (V)','IL,rms (A)','L (exp)','% Dev'],rows:[['1000','2.6m'],['1500','2.6m'],['2000','2.6m'],['4000','2.6m']],calc:[5,6],
+    fn(r){const f=num(r[0]),L=num(r[1]),V=num(r[3]),I=num(r[4]); if(f>0&&V>0&&I>0){const Le=V/(2*Math.PI*f*I); r[5]=fmtSI(Le,'H',4); r[6]=L>0?((Le-L)/L*100).toFixed(2):'';}}},
+   {id:'e1t3',title:'Series RLC at 1 kHz (Fig 3)',cols:['Quantity','Vpeak (V)','Vrms (V)','Phase vs Vin (°)'],rows:[['Vin'],['VC (a)'],['VL (b)'],['VR = I (c)'],['Phasor sum VR+VL+VC']]},
+   {id:'e1t4',title:'Parallel RLC at 1 kHz (Fig 4)',cols:['Current','Ipeak (A)','Irms (A)','Phase vs Vin (°)'],rows:[['iR'],['iC'],['iL'],['iin (measured)'],['iR+iC+iL (phasor)']]},
+   {id:'e1t5b',title:'Phase difference ϕ = ∠Vin − ∠I (positive: current lags)',note:'The scope’s Φ readout shows ∠CH2 − ∠CH1 = ∠I − ∠Vin, i.e. −ϕ. "Handout formula" uses the ideal equations; "as built" also includes the 0.6 Ω winding resistance and the 1 Ω sense resistors.',
+    cols:['Circuit','ϕ experimental (°)','ϕ theory, handout formula (°)','ϕ theory, as built (°)','% dev from as built'],rows:[['Series (Fig 3c)'],['Parallel (Fig 4)']],calc:[4],
+    fn(r){ const a=num(r[1]),b=num(r[3]); if(r[1]!==''&&isFinite(a)&&isFinite(b)&&b!==0) r[4]=((a-b)/Math.abs(b)*100).toFixed(2); },
+    theory(rows){ const w=2*Math.PI*1000, XL=w*2.6e-3, XC=1/(w*47e-6), rL=0.6;
+      rows[0][2]=deg(Math.atan((XL-XC)/1)).toFixed(2);
+      rows[0][3]=deg(Math.atan2(XL-XC,1+rL)).toFixed(2);
+      rows[1][2]=deg(Math.atan((1/XL-1/XC)/(1/1000))).toFixed(2);
+      // as built: every branch has a 1 Ω sense resistor; Y = Σ 1/(Zk + 1)
+      const Y=[[1001,0],[1,-XC],[1+rL,XL]].map(([re,im])=>cdiv(1,0,re,im)).reduce((s,y)=>[s[0]+y[0],s[1]+y[1]],[0,0]);
+      rows[1][3]=(-deg(Math.atan2(Y[1],Y[0]))).toFixed(2);
+      for(const r of rows) this.fn(r); }},
+  ]},
+ {id:'e2',tab:'Expt 2',title:'Series resonance in an AC circuit',sub:'C1 = 100 nF, L = 9.6 mH, R = 330 Ω, 4 Vpp sine. Find fr, the bandwidth and Q.',
+  setups:[{t:'Fig 2 · Series RLC',presets:[['e2','Load circuit']],steps:[
+    'CH1 = source voltage Vs, CH2 = load voltage VR across the 330 Ω resistor. Keep Vs at 4 Vpp (amplitude 2 V).',
+    'Step the generator frequency (use the frequency box, ×10 and ÷10), and record the VR amplitude and the phase between Vs and VR for each row of Table 1.',
+    'Resonance is where the phase is 0° and VR is largest. Take small steps near it.',
+    'At resonance, measure VL and VC with the floating multimeter (VL: VΩ at column 14, COM at column 18; VC: column 10 to column 14). Or put both probes across the part and use Add with CH2 INV.',
+    'Press Plot to draw |VR/Vs| against frequency. Read f1 and f2 at 0.707 of the peak.']}],
+  tables:[
+   {id:'e2t1',title:'Table 1 · Series resonance data',cols:['Sl','f (kHz)','Vs amp (V)','VR amp (V)','Angle Vs–VR (°)','I amp (mA)','Load power (mW)'],
+    rows:[1,2,3,4,4.5,5,5.1,5.2,5.5,6,7,8,10,15,20,30,50,100,200,300].map((f,i)=>[String(i+1),String(f),'2']),calc:[5,6],
+    fn(r){const V=num(r[3]); if(V>=0&&r[3]!==''&&r[3]!=null){ r[5]=(V/330*1000).toFixed(3); r[6]=((V/Math.SQRT2)**2/330*1000).toFixed(3);} },
+    plot:{x:1,xlab:'Frequency (kHz)',ylab:'|VR / Vs|',series:[{label:'|VR/Vs| measured',y:r=>num(r[3])/num(r[2]),c:'--s1'}]}},
+   {id:'e2t2',title:'Table 2 · At resonant frequency',cols:['Parameter','Vs','VR','VL','VC'],rows:[['Amplitude (V)','2'],['Angle (°)','0']]},
+   {id:'e2t3',title:'Resonance summary',cols:['fr theory (kHz)','fr measured (kHz)','f1 (kHz)','f2 (kHz)','BW (kHz)','Q measured','Q theory','f1 theory (kHz)','f2 theory (kHz)','BW theory (kHz)'],rows:[['']],calc:[4,5],
+    fn(r){const fr=num(r[1]),a=num(r[2]),b=num(r[3]); if(a>0&&b>0){ r[4]=(b-a).toFixed(3); if(fr>0) r[5]=(fr/(b-a)).toFixed(3);} },
+    theory(rows){ const L=9.6e-3,C=100e-9,R=330, f0=1/(2*Math.PI*Math.sqrt(L*C)), Q=Math.sqrt(L/C)/R;
+      // half-power points of a series RLC: f1,2 = f0·(√(1+1/(4Q²)) ∓ 1/(2Q));  f2 − f1 = R/(2πL) = f0/Q exactly
+      const k=Math.sqrt(1+1/(4*Q*Q)), f1=f0*(k-1/(2*Q)), f2=f0*(k+1/(2*Q));
+      rows[0][0]=(f0/1000).toFixed(3); rows[0][6]=Q.toFixed(3); rows[0][7]=(f1/1000).toFixed(3); rows[0][8]=(f2/1000).toFixed(3); rows[0][9]=((f2-f1)/1000).toFixed(3); }},
+  ]},
+ {id:'e3',tab:'Expt 3',title:'Power in AC circuits and power-factor correction',sub:'Single-phase and two-wattmeter three-phase power with lamp loads, then lagging and unity pf with the scope.',
+  setups:[
+   {t:'Fig 1 · Single-phase, one wattmeter',presets:[['e3f1','Load circuit']],steps:[
+     'Mains → wattmeter current coil (±I → I) → ammeter A1 → lamp bus. The voltage coil and voltmeter V1 sit across the lamps.',
+     'Click a lamp\'s switch to select it, then click it again to toggle. Record V, I and W with 1, 2 and 3 lamps on.',
+     'S = V × I and pf = P / S fill in automatically.']},
+   {t:'Fig 2 · Three-phase, two wattmeters',presets:[['e3f2','Load circuit']],steps:[
+     'Star-connected lamp load. W1 is in line A, W2 in line C; both voltage coils return to line B. A1–A3 are line ammeters, A4 is the neutral ammeter with switch S1 in the neutral.',
+     'Change each lamp\'s rated power (select it, edit "Rated power") to 100, 200 and 300 W per phase. Use the multimeter across two lines for the line voltage.',
+     'For an unbalanced load, give the phases different wattages. Compare W1 + W2 with the true total with the neutral connected and with S1 open.']},
+   {t:'Fig 3 · R–L load, lagging pf',presets:[['e3f3','Load circuit']],steps:[
+     '5 Vpp, 50 Hz. R2 = 20 Ω and L1 = 20 mH in series, R1 = 1 Ω senses the current. CH1 = Vin, CH2 = I·R1.',
+     'Look at each channel alone, then in Dual mode. Measure Δt between the peaks with the time cursors and convert to degrees. Note which wave lags.']},
+   {t:'Fig 4 · Add C1 for unity pf',presets:[['e3f4','Load circuit']],steps:[
+     'C1 = 47 µF is added across the R–L branch. Repeat the phase measurement.',
+     'Work out the C1 that gives exactly unity pf and compare it with 47 µF.']},
+  ],
+  tables:[
+   {id:'e3t1',title:'Table 1 · Single-phase power',cols:['No. of bulbs','Line V rms','Line I rms','Apparent S (VA)','Power P (W)','pf = P/S'],rows:[['1'],['2'],['3']],calc:[3,5],
+    fn(r){const V=num(r[1]),I=num(r[2]),Pw=num(r[4]); if(V>0&&I>0){ const Sa=V*I; r[3]=Sa.toFixed(2); if(Pw>=0&&r[4]!=='') r[5]=(Pw/Sa).toFixed(3);} }},
+   {id:'e3t2',title:'Table 2 · Three-phase power (two-wattmeter)',cols:['A','B','C','Line V rms','Line I rms','S = √3VI','P1 (W)','P2 (W)','P = P1+P2','pf = P/S','pf from tan⁻¹'],
+    rows:[['100W','100W','100W'],['200W','200W','200W'],['300W','300W','300W']],calc:[5,8,9,10],
+    fn(r){const V=num(r[3]),I=num(r[4]),p1=num(r[6]),p2=num(r[7]); let Sa; if(V>0&&I>0){Sa=Math.sqrt(3)*V*I; r[5]=Sa.toFixed(1);} if(isFinite(p1)&&isFinite(p2)&&r[6]!==''&&r[7]!==''){ const Pt=p1+p2; r[8]=Pt.toFixed(1); if(Sa) r[9]=(Pt/Sa).toFixed(3); r[10]=Math.cos(Math.atan(Math.sqrt(3)*(p2-p1)/(p2+p1))).toFixed(3);} }},
+   {id:'e3t3',title:'Power-factor table (phase = ∠I − ∠Vin, as the scope Φ readout shows it)',note:'Negative phase: current lags (inductive). The unity-pf theory uses the fitted C1 = 47 µF, so it is close to, but not exactly, 0°.',
+    cols:['','Phase diff exp (°)','Phase diff theory (°)','pf exp','pf theory','pf % dev'],rows:[['Lagging pf'],['Unity pf']],calc:[3,5],
+    fn(r){const a=num(r[1]); if(isFinite(a)&&r[1]!==''){ r[3]=Math.cos(a*Math.PI/180).toFixed(4); const t=num(r[4]); if(t>0) r[5]=((num(r[3])-t)/t*100).toFixed(2);} },
+    theory(rows){ const w=2*Math.PI*50, R2=20, L=20e-3, R1=1, C=47e-6;
+      const lag=deg(Math.atan2(w*L,R1+R2)); rows[0][2]=(-lag).toFixed(2); rows[0][4]=Math.cos(lag*Math.PI/180).toFixed(4);
+      const [yr,yi]=cdiv(1,0,R2,w*L); const [zr,zi]=cdiv(1,0,yr,yi+w*C); const ph=deg(Math.atan2(zi,zr+R1)); rows[1][2]=(-ph).toFixed(2); rows[1][4]=Math.cos(ph*Math.PI/180).toFixed(4);
+      for(const r of rows) this.fn(r); }},
+  ]},
+ {id:'e4',tab:'Expt 4',title:'Frequency response of L and C; LC low-pass filter',sub:'A two-way passive crossover (R1 = R2 = 100 Ω, C = 260 nF, L = 2.6 mH), then a bridge rectifier with an LC filter.',
+  setups:[
+   {t:'Fig 2 · Crossover network',presets:[['e4f2','Load circuit']],steps:[
+     '2 Vpp sine. Branch 1: C → R1 (V1, the tweeter output). Branch 2: L → R2 (V2, the woofer output). CH1 = Ein.',
+     'CH2 starts on V1 (column 14). For V2, drag the cyan wire\'s end to column 30.',
+     'For each frequency in Tables 2 and 3, record |V| in Vpp and the phase of CH2 relative to CH1. Use Auto set after each frequency change.',
+     'Press Fill theory to compute the theoretical columns, then Plot to compare.']},
+   {t:'Fig 3 · Full-wave rectifier, unfiltered',presets:[['e4f3','Load circuit']],steps:[
+     'The 230/12 V transformer secondary is isolated, so the scope ground can sit on the bridge − terminal. CH1 is across the 100 Ω load.',
+     'Sketch the waveform (DC coupling). Note the peak, the 100 Hz ripple frequency and the multimeter DC reading.',
+     'Try replacing the transformer with the function generator (12 Vpp, 50 Hz, earthed COM) to see what an earthed source does to a bridge.']},
+   {t:'Fig 4 · With the LC low-pass filter',presets:[['e4f4','Load circuit']],steps:[
+     'L = 2.6 mH in series, C = 220 µF across the 100 Ω load.',
+     'Compare the ripple with Fig 3. Switch CH1 to AC coupling and lower Volts/div to see the ripple clearly.']},
+  ],
+  tables:[
+   {id:'e4t1',title:'Table 1 · Crossover frequency',cols:['Components','Using R1 = XC (Hz)','Using R2 = XL (Hz)'],rows:[['R1=R2=100 Ω, C=260 nF, L=2.6 mH']],
+    theory(rows){ rows[0][1]=(1/(2*Math.PI*100*260e-9)).toFixed(1); rows[0][2]=(100/(2*Math.PI*2.6e-3)).toFixed(1); }},
+   {id:'e4t2',title:'Table 2 · Output V1 across R1',cols:['f (Hz)','|V1| theory (Vpp)','∠V1 theory (°)','|V1| exp (Vpp)','∠V1 exp (°)','|V1| % dev','Δ∠ exp − theory (°)'],rows:['100','200','500','1k','2k','5k','10k','20k','25k','30k'].map(f=>[f]),calc:[5,6],
+    fn:e4dev,
+    theory(rows){ for(const r of rows){ const f=num(r[0]); if(f>0){ const [m,a]=TH.e4(f,1); r[1]=m.toFixed(4); r[2]=a.toFixed(2); e4dev(r);} } },
+    plot:{x:0,xlab:'Frequency (Hz)',ylab:'|V| (Vpp)',join:'e4t3',series:[{label:'V1 measured',y:r=>num(r[3]),c:'--s1'},{label:'V1 theory',y:r=>num(r[1]),c:'--s1',dash:true},{label:'V2 measured',y:r=>num(r[3]),c:'--s2',from:'e4t3'},{label:'V2 theory',y:r=>num(r[1]),c:'--s2',dash:true,from:'e4t3'}]}},
+   {id:'e4t3',title:'Table 3 · Output V2 across R2',cols:['f (Hz)','|V2| theory (Vpp)','∠V2 theory (°)','|V2| exp (Vpp)','∠V2 exp (°)','|V2| % dev','Δ∠ exp − theory (°)'],rows:['100','200','500','1k','2k','5k','10k','20k','25k','30k'].map(f=>[f]),calc:[5,6],
+    fn:e4dev,
+    theory(rows){ for(const r of rows){ const f=num(r[0]); if(f>0){ const [m,a]=TH.e4(f,2); r[1]=m.toFixed(4); r[2]=a.toFixed(2); e4dev(r);} } },
+    plot:{x:0,xlab:'Frequency (Hz)',ylab:'Phase (°)',series:[{label:'∠V1 measured',y:r=>num(r[4]),c:'--s1',from:'e4t2'},{label:'∠V1 theory',y:r=>num(r[2]),c:'--s1',dash:true,from:'e4t2'},{label:'∠V2 measured',y:r=>num(r[4]),c:'--s2'},{label:'∠V2 theory',y:r=>num(r[2]),c:'--s2',dash:true}]}},
+   {id:'e4t4',title:'Table 4 · Rectifier output',cols:['Quantity','Unfiltered (Fig 3)','Filtered (Fig 4)'],rows:[['Vmax (V)'],['Vmin (V)'],['Ripple (Vpp)'],['Vdc, multimeter (V)'],['Ripple frequency (Hz)']]},
+  ]},
+];
+/* Short theory notes and pre-lab checks. Every numeric answer is checked in tests/run-tests.js. */
+const PRINCIPLES={
+ e1:`<p><b>Reactance.</b> X<sub>L</sub> = 2πfL rises with frequency; X<sub>C</sub> = 1/(2πfC) falls with it.</p>
+  <p><b>Series circuit</b> (one current): V<sub>R</sub> is in phase with I, V<sub>L</sub> leads I by 90°, V<sub>C</sub> lags I by 90°. KVL holds for <i>phasors</i>: V<sub>s</sub> = V<sub>R</sub> + V<sub>L</sub> + V<sub>C</sub>. The magnitudes do not add. ϕ = ∠V − ∠I = tan⁻¹((X<sub>L</sub> − X<sub>C</sub>)/R).</p>
+  <p><b>Parallel circuit</b> (one voltage): KCL holds for phasors: I<sub>in</sub> = I<sub>R</sub> + I<sub>L</sub> + I<sub>C</sub>.</p>
+  <p><b>Measuring current.</b> The voltage across a 1 Ω resistor equals the current through it. That resistor is part of the circuit, so it shifts the phase slightly (strongly, when a reactance is only a few ohms).</p>`,
+ e2:`<p><b>Resonance.</b> When X<sub>L</sub> = X<sub>C</sub>, the impedance is just R: the current is largest and in phase with V<sub>s</sub>. f<sub>r</sub> = 1/(2π√(LC)).</p>
+  <p><b>Bandwidth and Q.</b> At the half-power frequencies f<sub>1</sub>, f<sub>2</sub> the current (and V<sub>R</sub>) falls to 1/√2 = 0.707 of its peak. BW = f<sub>2</sub> − f<sub>1</sub> = R/(2πL), and Q = f<sub>r</sub>/BW = (1/R)√(L/C).</p>
+  <p>With R = 330 Ω, Q is below 1, so the peak is broad and f<sub>r</sub> is not centred between f<sub>1</sub> and f<sub>2</sub> on a linear axis (it is their geometric mean: f<sub>r</sub> = √(f<sub>1</sub>f<sub>2</sub>)).</p>`,
+ e3:`<p><b>Power.</b> Real power P = V<sub>rms</sub>I<sub>rms</sub>cos ϕ, apparent power S = V<sub>rms</sub>I<sub>rms</sub>, power factor pf = P/S = cos ϕ.</p>
+  <p><b>Correction.</b> An inductive (lagging) load is corrected by a capacitor in parallel that supplies its reactive power. For an R–L branch, unity pf needs C = L/(R² + (ωL)²).</p>
+  <p><b>Two-wattmeter method</b> (Blondel). In any 3-wire system P = P<sub>1</sub> + P<sub>2</sub>, balanced or not. For a balanced load, tan ϕ = √3(P<sub>2</sub> − P<sub>1</sub>)/(P<sub>2</sub> + P<sub>1</sub>). A 4-wire system with an unbalanced load needs three wattmeters.</p>`,
+ e4:`<p><b>Crossover.</b> C in series with R gives V<sub>R</sub>/E = R/(R + 1/(jωC)): a high-pass with |H| = 0.707 and +45° at f = 1/(2πRC). L in series with R gives a low-pass with −45° at f = R/(2πL). With these values both are 6.12 kHz.</p>
+  <p><b>Rectifier.</b> A bridge output follows |v<sub>s</sub>| minus two diode drops, so the ripple repeats at 2 × 50 = 100 Hz.</p>
+  <p><b>The LC filter here.</b> Its corner is f<sub>0</sub> = 1/(2π√(LC)) ≈ 210 Hz, above the 100 Hz ripple. Most of the smoothing you see comes from the capacitor holding its charge between diode conduction intervals, not from LC attenuation. Comparing f<sub>0</sub> with the ripple frequency is a good discussion point for your report.</p>`,
+};
+const QUIZ={
+ e1:[{q:'What is the reactance of a 47 µF capacitor at 1 kHz?',o:['3.39 Ω','33.9 Ω','295 Ω','0.30 Ω'],a:0,w:'X<sub>C</sub> = 1/(2π · 1000 · 47×10⁻⁶) = 3.39 Ω.'},
+     {q:'In a series RLC circuit with X<sub>L</sub> > X<sub>C</sub>, the current…',o:['lags the source voltage','leads the source voltage','is in phase with the source voltage'],a:0,w:'The net reactance is inductive, so ϕ = ∠V − ∠I is positive: the current lags.'},
+     {q:'The scope shows 0.20 V peak across the 1 Ω sense resistor. The current is…',o:['0.20 A peak (0.14 A rms)','0.20 mA peak','5 A peak'],a:0,w:'I = V/R = 0.20 V / 1 Ω = 0.20 A peak; rms = 0.20/√2 = 0.14 A.'},
+     {q:'KVL in an AC series circuit means…',o:['V<sub>s</sub> is the phasor (vector) sum of V<sub>R</sub>, V<sub>L</sub>, V<sub>C</sub>','|V<sub>s</sub>| = |V<sub>R</sub>| + |V<sub>L</sub>| + |V<sub>C</sub>|','V<sub>R</sub> = V<sub>s</sub> always'],a:0,w:'The voltages are out of phase, so only their phasor sum equals V<sub>s</sub>. The magnitudes can add up to much more than |V<sub>s</sub>|.'}],
+ e2:[{q:'Resonant frequency for L = 9.6 mH and C = 100 nF?',o:['5.14 kHz','16.2 kHz','1.62 kHz','51.4 kHz'],a:0,w:'f<sub>r</sub> = 1/(2π√(9.6×10⁻³ · 100×10⁻⁹)) = 5.14 kHz.'},
+     {q:'At resonance, the phase between V<sub>s</sub> and V<sub>R</sub> is…',o:['0°','+90°','−90°','180°'],a:0,w:'X<sub>L</sub> and X<sub>C</sub> cancel, the circuit looks like R alone, so I (and V<sub>R</sub>) is in phase with V<sub>s</sub>.'},
+     {q:'Quality factor Q = (1/R)√(L/C) with R = 330 Ω?',o:['0.94','9.4','310'],a:0,w:'√(9.6×10⁻³/100×10⁻⁹) = 310 Ω; 310/330 = 0.94.'},
+     {q:'Bandwidth of this series RLC circuit?',o:['5.47 kHz (= R/2πL)','5.14 kHz (= f<sub>r</sub>)','0.94 kHz'],a:0,w:'BW = R/(2πL) = 330/(2π · 9.6×10⁻³) = 5.47 kHz (also = f<sub>r</sub>/Q).'}],
+ e3:[{q:'Power factor of a load with R = 21 Ω and X<sub>L</sub> = 6.28 Ω in series?',o:['0.958 lagging','0.958 leading','0.299 lagging','1.0'],a:0,w:'pf = R/|Z| = 21/√(21² + 6.28²) = 0.958; inductive, so lagging.'},
+     {q:'To correct a lagging power factor you add…',o:['a capacitor in parallel with the load','an inductor in series','a resistor in parallel'],a:0,w:'The capacitor supplies the reactive power the inductor draws, so the supply no longer has to.'},
+     {q:'A balanced, purely resistive 3-phase load is measured with two wattmeters. Then…',o:['P<sub>1</sub> = P<sub>2</sub>','P<sub>1</sub> = 0','P<sub>1</sub> = −P<sub>2</sub>'],a:0,w:'With ϕ = 0, P<sub>1</sub> = V<sub>L</sub>I<sub>L</sub>cos(30° + ϕ) and P<sub>2</sub> = V<sub>L</sub>I<sub>L</sub>cos(30° − ϕ) are equal.'},
+     {q:'The two-wattmeter method gives the correct total power for…',o:['any 3-wire load, balanced or not','balanced loads only','4-wire unbalanced loads too'],a:0,w:'Blondel’s theorem: an n-wire system needs n − 1 wattmeters. With a neutral (4 wires) and an unbalanced load, two are not enough.'}],
+ e4:[{q:'Crossover frequency for R = 100 Ω and C = 260 nF?',o:['6.12 kHz','612 Hz','38.5 kHz'],a:0,w:'f = 1/(2πRC) = 1/(2π · 100 · 260×10⁻⁹) = 6.12 kHz.'},
+     {q:'The output across R, with C in series before it, is a…',o:['high-pass filter','low-pass filter','band-stop filter'],a:0,w:'At low frequency X<sub>C</sub> is large and blocks the signal; at high frequency it passes.'},
+     {q:'Ripple frequency of a full-wave bridge on 50 Hz mains?',o:['100 Hz','50 Hz','25 Hz'],a:0,w:'Both half-cycles are turned positive, so the output repeats twice per mains cycle.'},
+     {q:'Approximate peak output of a bridge fed from 12 V rms (silicon diodes, ~0.8 V each at this current)?',o:['≈ 15.4 V','12 V','≈ 17 V','≈ 8.5 V'],a:0,w:'12√2 = 17.0 V, minus two diode drops (≈ 1.6 V) ≈ 15.4 V. The simulator gives 15.3 V with a 100 Ω load.'}],
+};
+</script>
+<script id="ui">
+'use strict';
+/* UI: rendering and interaction. Uses the engine block above. */
+const $=s=>document.querySelector(s);
+let SEL=null, TOOL='select', VIEW={x:0,y:0,w:VW,h:VH};
+let SIM={res:null,net:null,err:null,warn:[],diag:[],mtr:{}};
+const HIST=[];
+function snapshot(){return JSON.stringify(S);}
+function pushHist(){HIST.push(snapshot()); if(HIST.length>60) HIST.shift();}
+function undo(){ if(!HIST.length) return; S=JSON.parse(HIST.pop()); SEL=null; afterLoad(); }
+function save(){ try{localStorage.setItem('eee106.bench.v1',snapshot());}catch(e){} }
+
+
+/* =================== simulation pipeline =================== */
+let simTimer=null;
+function invalidate(delay=25){ clearTimeout(simTimer); simTimer=setTimeout(runSim,delay); }
+function runSim(){
+  const t0=performance.now();
+  SIM=simulate(); if(SIM.detail) console.error(SIM.detail);
+  SIM.ms=performance.now()-t0;
+  renderParts(); drawScope(); renderReadouts(); renderStatus(); save();
+}
 /* =================== bench rendering =================== */
 const svg=$('#bench'), gStatic=$('#gStatic'), gParts=$('#gParts'), gOver=$('#gOver');
 function setView(){ svg.setAttribute('viewBox',`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`); }
@@ -826,9 +1274,15 @@ function renderOverlay(){
     else if(GHOST){ s+=`<line x1="${PEND.a.x*P}" y1="${PEND.a.y*P}" x2="${GHOST.x*P}" y2="${GHOST.y*P}" stroke="var(--accent)" stroke-width="3" stroke-dasharray="6 4"/>`; }
     const a=TOOL==='W'?PEND.pts[0]:PEND.a; s+=`<circle cx="${a.x*P}" cy="${a.y*P}" r="6" fill="var(--accent)"/>`;
   }
+  const dids=new Set((SIM.diag||[]).flatMap(d=>d.ids||[]));
+  for(const p of S.parts) if(dids.has(p.id)){
+    if(p.t==='W') s+=`<polyline points="${p.pts.map(q=>q.x*P+','+q.y*P).join(' ')}" fill="none" stroke="#d6336c" stroke-width="9" stroke-opacity=".35" stroke-linecap="round" stroke-linejoin="round"/>`;
+    else { const ps=pins(p); const cx=ps.reduce((a,q)=>a+q.x,0)/ps.length*P, cy=ps.reduce((a,q)=>a+q.y,0)/ps.length*P;
+      const rr=Math.max(20,Math.max(...ps.map(q=>Math.hypot(q.x*P-cx,q.y*P-cy)))+12);
+      s+=`<circle cx="${cx}" cy="${cy}" r="${rr}" fill="rgba(214,51,108,.08)" stroke="#d6336c" stroke-width="2" stroke-dasharray="5 4"/>`; } }
   const sp=S.parts.find(p=>p.id===SEL);
   if(sp){ const hs=sp.t==='W'?sp.pts:(sp.b?[sp.a,sp.b]:[]);
-    hs.forEach((q,i)=>{ s+=`<circle class="hd" data-h="${sp.id}:${i}" cx="${q.x*P}" cy="${q.y*P}" r="7" fill="var(--panel)" stroke="var(--accent)" stroke-width="2.4"/>`; }); }
+    hs.forEach((q,i)=>{ s+=`<circle class="hd" data-h="${sp.id}:${i}" cx="${q.x*P}" cy="${q.y*P}" r="${COARSE?11:7}" fill="var(--panel)" stroke="var(--accent)" stroke-width="2.4"/>`; }); }
   gOver.innerHTML=s;
 }
 
@@ -843,8 +1297,20 @@ function isConnectable(g){
 }
 let DRAG=null;
 const TWO_PIN=['R','C','L','D','LAMP','SW','AM','VM'];
+/* two-finger pinch zoom (touch screens) */
+const PTRS=new Map(); let PINCH=null;
+const COARSE=window.matchMedia&&matchMedia('(pointer: coarse)').matches;
+function pinchState(){ const [a,b]=[...PTRS.values()]; return {d:Math.hypot(a.x-b.x,a.y-b.y)||1,mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}; }
+svg.addEventListener('pointercancel',e=>{ PTRS.delete(e.pointerId); if(PTRS.size<2) PINCH=null; DRAG=null; });
 svg.addEventListener('pointerdown',e=>{
   if(e.button===2) return;
+  PTRS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PTRS.size===2){
+    if(DRAG&&DRAG.type==='move'&&DRAG.moved){ S=JSON.parse(DRAG.snap); renderParts(); }   // undo the accidental one-finger move
+    if(DRAG&&DRAG.type==='pin'&&DRAG.moved){ undo(); }
+    DRAG=null; if(PEND&&PEND.fresh) PEND=null;
+    PINCH=Object.assign(pinchState(),{v:{...VIEW}}); svg.setPointerCapture(e.pointerId); renderOverlay(); return; }
+  if(PINCH) return;
   const w=toWorld(e), g=toGrid(w);
   svg.setPointerCapture(e.pointerId);
   if(e.button===1||TOOL==='select'){
@@ -871,6 +1337,12 @@ svg.addEventListener('pointerdown',e=>{
   }
 });
 svg.addEventListener('pointermove',e=>{
+  if(PTRS.has(e.pointerId)) PTRS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PINCH&&PTRS.size>=2){
+    const r=svg.getBoundingClientRect(), cur=pinchState(), v=PINCH.v;
+    const nw=clamp(v.w*PINCH.d/cur.d,200,VW*2.5), k=nw/v.w;
+    const wx=v.x+(PINCH.mid.x-r.left)/r.width*v.w, wy=v.y+(PINCH.mid.y-r.top)/r.height*v.h;
+    VIEW={x:wx-(cur.mid.x-r.left)/r.width*nw, y:wy-(cur.mid.y-r.top)/r.height*v.h*k, w:nw, h:v.h*k}; setView(); return; }
   const w=toWorld(e), g=toGrid(w);
   if(DRAG){
     if(DRAG.type==='pan'){ const r=svg.getBoundingClientRect(); const sc=VIEW.w/r.width; VIEW.x=DRAG.v.x-(e.clientX-DRAG.cx)*sc; VIEW.y=DRAG.v.y-(e.clientY-DRAG.cy)*sc; setView(); return; }
@@ -885,6 +1357,8 @@ svg.addEventListener('pointermove',e=>{
   if(changed){ renderOverlay(); renderStatus(); }
 });
 svg.addEventListener('pointerup',e=>{
+  PTRS.delete(e.pointerId);
+  if(PINCH){ if(PTRS.size<2) PINCH=null; return; }
   const g=toGrid(toWorld(e));
   if(DRAG){ const d=DRAG; DRAG=null;
     if(d.type==='move'){ const p=S.parts.find(q=>q.id===d.id);
@@ -968,7 +1442,7 @@ function renderProps(){
   for(const [k,lab,u] of (PROPS[p.t]||[])) s+=`<label for="pp_${k}">${lab} (${u})<input id="pp_${k}" data-k="${k}" data-u="${u}" value="${fmtSI(p.v[k],'',4).trim()}" spellcheck="false"></label>`;
   if(p.t==='SW') s+=`<button class="tg" id="ppSw" aria-pressed="${p.v.on}">${p.v.on?'Closed — click to open':'Open — click to close'}</button><div class="hint">Tip: click a selected switch on the board to toggle it.</div>`;
   if(p.t==='AM'||p.t==='VM'){ const m=SIM.mtr[p.id];
-    s+=`<div class="seg" role="group">${['AC','DC'].map(o=>`<button data-mode="${o}" aria-pressed="${p.v.mode===o}">${o}</button>`).join('')}</div>`;
+    s+=`<div class="seg" role="group">${[['AC','RMS'],['DC','DC avg']].map(([o,l])=>`<button data-mode="${o}" aria-pressed="${p.v.mode===o}">${l}</button>`).join('')}</div>`;
     s+=`<div class="reading">${m?fmtSI(m.v,m.u,4):'—'} <span style="font-size:11px;opacity:.7">${p.v.mode==='AC'?'rms':'avg'}</span></div>`; }
   if(p.t==='LAMP'){ const m=SIM.mtr[p.id]; s+=`<div class="reading">${m?fmtSI(m.v,'W',3)+' · '+fmtSI(m.vr,'V',3):'—'}</div><div class="hint">Lamp is modelled at its hot resistance: R = V²/P = ${fmtSI(p.v.V*p.v.V/p.v.W,'Ω')}.</div>`; }
   if(p.t==='W'){ s+=`<div class="hint">Drag the round handles to move an end or a bend. Pick a colour in the toolbar to recolour.</div>`; }
@@ -978,7 +1452,8 @@ function renderProps(){
   s+=`<div class="hint">Pins: ${pn}</div><button class="btn warn" id="ppDel">Delete (Del)</button>`;
   el.innerHTML=s;
   el.querySelectorAll('input[data-k]').forEach(inp=>inp.addEventListener('change',()=>{
-    const v=parseSI(inp.value); if(!(v>=0)){ inp.style.borderColor='var(--warn)'; return; }
+    const v=parseSI(inp.value), k=inp.dataset.k, ok=k==='r'?v>=0:v>0;
+    if(!(ok&&Number.isFinite(v))){ inp.style.borderColor='var(--warn)'; inp.title=k==='r'?'Must be 0 or more':'Must be greater than 0'; return; }
     pushHist(); p.v[inp.dataset.k]=v; inp.style.borderColor=''; invalidate(); }));
   const sw=$('#ppSw'); if(sw) sw.onclick=()=>{ pushHist(); p.v.on=!p.v.on; renderProps(); invalidate(); };
   el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ pushHist(); p.v.mode=b.dataset.mode; renderProps(); invalidate(); });
@@ -988,7 +1463,6 @@ function renderStatus(){
   let s='';
   s+=`<span class="mode">${SIM.tran?'Transient simulation':'AC steady-state (phasor)'}</span>`;
   if(SIM.err) s+=`<span class="warnmsg">${SIM.err}</span>`;
-  for(const w of SIM.warn) s+=`<span class="warnmsg">${w}</span>`;
   if(HOVER){ const hn=holeName(HOVER.x,HOVER.y); let info=hn?`Hole ${hn}`:'';
     for(const [id,ins] of Object.entries(INST)) if(S.inst[id]) for(const t of ins.terms) if(t.x===HOVER.x&&t.y===HOVER.y) info=`${INST_NAMES[id]} · ${t.l||t.k}`;
     if(info) s+=`<span>${info}</span>`; }
@@ -996,7 +1470,17 @@ function renderStatus(){
     GND:'Click a hole to earth it.',BR:'Click a hole: the four pins go into that hole and the three to its right.'};
   s+=`<span class="hint">${tips[TOOL]||'Click the first hole, then the second (or drag between them).'}</span>`;
   $('#status').innerHTML=s;
+  renderDiag();
 }
+/* circuit-check list under the bench */
+function renderDiag(){
+  const el=$('#diag'), D=SIM.diag||[];
+  if(!D.length){ el.innerHTML='<div class="dg ok"><span class="dgi">✓</span><span>Circuit check: no problems found.</span></div>'; return; }
+  const ne=D.filter(d=>d.lvl==='error').length, nw=D.length-ne;
+  el.innerHTML=`<div class="dghead">Circuit check: ${ne?ne+' error'+(ne>1?'s':''):''}${ne&&nw?', ':''}${nw?nw+' warning'+(nw>1?'s':''):''}</div>`+
+    D.map((d,i)=>`<button class="dg ${d.lvl}" data-dg="${i}"><span class="dgi">${d.lvl==='error'?'✕':'!'}</span><span><b>${d.msg}</b>${d.fix?`<br><span class="dgfix">${d.fix}</span>`:''}</span></button>`).join('');
+}
+$('#diag').addEventListener('click',e=>{ const b=e.target.closest('[data-dg]'); if(!b) return; const d=(SIM.diag||[])[+b.dataset.dg]; if(d&&d.ids&&d.ids.length) select(d.ids[0]); });
 
 /* =================== oscilloscope =================== */
 const VDIVS=[1e-3,2e-3,5e-3,1e-2,2e-2,5e-2,.1,.2,.5,1,2,5,10,20,50,100];
@@ -1233,7 +1717,7 @@ function renderReadouts(){
   const mp=$('#pMeters');
   const items=[];
   if(S.inst.wm) for(const w of ['W1','W2']){ const m=M[w]; items.push([`Wattmeter ${w}`,m?fmtSI(m.P,'W',4):'—']); }
-  for(const p of S.parts){ if(p.t==='AM'||p.t==='VM'){ const m=M[p.id]; items.push([`${p.name} (${p.v.mode} ${p.t==='AM'?'ammeter':'voltmeter'})`,m?fmtSI(m.v,m.u,4):'—']); }
+  for(const p of S.parts){ if(p.t==='AM'||p.t==='VM'){ const m=M[p.id]; items.push([`${p.name} (${p.v.mode==='DC'?'DC avg':'RMS'} ${p.t==='AM'?'ammeter':'voltmeter'})`,m?fmtSI(m.v,m.u,4):'—']); }
     if(p.t==='LAMP'){ const m=M[p.id]; items.push([`${p.name} lamp ${p.v.W} W`,m?`${fmtSI(m.v,'W',3)} @ ${fmtSI(m.vr,'V',3)}`:'—']); } }
   if(M.gen) items.push(['Generator output current',fmtSI(M.gen.I,'A',3)+' rms']);
   mp.hidden=!items.length;
@@ -1241,66 +1725,6 @@ function renderReadouts(){
   if(SEL!=null){ const p=S.parts.find(q=>q.id===SEL); if(p&&['AM','VM','LAMP'].includes(p.t)){ const r=$('#props .reading'); if(r) renderProps(); } }
 }
 
-/* =================== presets =================== */
-function base(inst){ S.parts=[]; S.nextId=1; S.inst=Object.assign({gen:false,scope:true,dmm:true,xfmr:false,mains:false,p3:false,wm:false},inst); }
-const add=(t,a,b,v)=>{const p=mkPart(t,a,b,v); S.parts.push(p); return p;};
-const wire=(pts,col)=>S.parts.push(mkWire(pts,col));
-const RED='#d0342c',BLK='#26292b',YEL='#e8b923',CYN='#1fa5c9',GRN='#2e9e4f',BLU='#2f5fd0',ORG='#e07b24',WHT='#e9e9e9';
-function genTo(cfg,comToRail=true){ Object.assign(S.gen,{wave:'sine',on:true,rout:0,float:false,off:0},cfg);
-  wire([[7,5],[9,5],[9,3],[11,3]],RED); if(comToRail) wire([[7,7],[8,7],[8,19],[11,19]],BLK); }
-function scopeStd(ch1toRail=true){ if(ch1toRail) wire([[63,5],[62,5],[62,3],[60,3]],YEL); wire([[63,11],[62,11],[62,19],[60,19]],BLK); }
-const ch2Gap=(x,y=10)=>wire([[63,8],[61,8],[61,11],[x,11],[x,y]],CYN);
-const scopeMode=(m,cpl='DC')=>{ S.scope.mode=m; S.scope.ch.forEach(c=>{c.cpl=cpl;c.inv=false;c.on=true;}); S.scope.cur='off'; };
-const PRESETS={
-  e1f1(){ base({gen:true}); genTo({f:500,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
-    add('R',h('b',10),h('b',14),{R:1}); add('C',h('c',14),h('c',18),{C:47e-6}); wire([[28,10],[28,19]],BLK); ch2Gap(24); scopeMode('DUAL'); },
-  e1f2(){ base({gen:true}); genTo({f:1000,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
-    add('R',h('b',10),h('b',14),{R:1}); add('L',h('c',14),h('c',18),{L:2.6e-3,r:0.6}); wire([[28,10],[28,19]],BLK); ch2Gap(24); scopeMode('DUAL'); },
-  e1f3a(){ seriesRLC(['R','L','C']); }, e1f3b(){ seriesRLC(['R','C','L']); }, e1f3c(){ seriesRLC(['C','L','R']); },
-  e1f4(){ base({gen:true}); genTo({f:1000,vpp:5,float:true},false); scopeStd();
-    wire([[7,7],[8,7],[8,16],[13,16]],BLK); add('R',h('g',3),h('g',7),{R:1}); wire([[17,16],[17,19]],BLK);
-    const br=(c,t,v)=>{ const x=BX+c-1; wire([[x,3],[x,6]],RED); add(t,h('b',c),h('b',c+4),v); wire([[x+4,10],[x+4,12]],GRN); add('R',h('g',c+4),h('g',c+8),{R:1}); wire([[x+8,16],[x+8,19]],BLK); };
-    br(10,'R',{R:1000}); br(20,'C',{C:47e-6}); br(30,'L',{L:2.6e-3,r:0.6});
-    wire([[63,8],[61,8],[61,17],[24,17],[24,15]],CYN); scopeMode('DUAL'); },
-  e2(){ base({gen:true}); genTo({f:1000,vpp:4}); scopeStd(); wire([[20,3],[20,6]],RED);
-    add('C',h('b',10),h('b',14),{C:100e-9}); add('L',h('c',14),h('c',18),{L:9.6e-3,r:0}); add('R',h('d',18),h('d',22),{R:330}); wire([[32,10],[32,19]],BLK); ch2Gap(28); scopeMode('DUAL'); },
-  e3f1(){ base({mains:true,wm:true,scope:false,dmm:true}); S.mains.v=230;
-    wire([[7,20],[10,20],[10,19],[11,19]],BLU); wire([[7,18],[9,18],[9,24],[24,24]],ORG);
-    wire([[26,24],[26,21],[22,21],[22,16]],ORG); add('AM',h('i',12),h('i',16)); wire([[26,16],[26,18]],ORG);
-    wire([[28,24],[28,18]],RED); wire([[30,24],[30,19]],BLK);
-    [[22,true],[28,false],[34,false]].forEach(([c,on])=>{ const x=BX+c-1; add('SW',{x,y:18},{x,y:16},{on}); add('LAMP',h('i',c),h('i',c+4),{W:100,V:230}); wire([[x+4,16],[x+4,19]],BLU); });
-    wire([[50,18],[50,16]],ORG); add('VM',h('i',40),h('i',44)); wire([[54,16],[54,19]],BLU); },
-  e3f2(){ base({p3:true,wm:true,scope:false,dmm:true}); S.p3.v=230;
-    wire([[13,24],[13,22],[24,22],[24,24]],ORG); wire([[17,24],[17,26],[34,26],[34,24]],WHT);
-    wire([[28,24],[26,24]],RED); wire([[38,24],[36,24]],RED);
-    wire([[30,24],[30,25],[15,25],[15,24]],BLK); wire([[40,24],[40,27],[15,27],[15,24]],BLK);
-    wire([[26,24],[26,20],[20,20],[20,16]],ORG); wire([[15,24],[15,21],[30,21],[30,16]],BLK); wire([[36,24],[36,20],[40,20],[40,16]],WHT);
-    [[10,'a'],[20,'b'],[30,'c']].forEach(([c])=>{ const x=BX+c-1; add('AM',h('h',c),h('h',c+4)); add('LAMP',h('f',c+4),h('e',c+4),{W:100,V:230}); wire([[x+4,6],[x+4,4]],BLU); });
-    wire([[50,4],[50,6]],BLU); add('AM',h('b',40),h('b',44)); add('SW',h('c',44),h('c',48),{on:true}); wire([[58,10],[61,10],[61,28],[19,28],[19,24]],BLU); },
-  e3f3(){ base({gen:true}); genTo({f:50,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
-    add('R',h('b',10),h('b',14),{R:20}); add('L',h('c',14),h('c',18),{L:20e-3,r:0}); add('R',h('d',18),h('d',22),{R:1}); wire([[32,10],[32,19]],BLK); ch2Gap(28); scopeMode('DUAL'); },
-  e3f4(){ PRESETS.e3f3(); add('C',{x:28,y:3},h('a',18),{C:47e-6}); },
-  e4f2(){ base({gen:true}); genTo({f:100,vpp:2}); scopeStd();
-    wire([[20,3],[20,6]],RED); add('C',h('b',10),h('b',14),{C:260e-9}); add('R',h('c',14),h('c',18),{R:100}); wire([[28,10],[28,19]],BLK);
-    wire([[36,3],[36,6]],RED); add('L',h('b',26),h('b',30),{L:2.6e-3,r:0}); add('R',h('c',30),h('c',34),{R:100}); wire([[44,10],[44,19]],BLK);
-    ch2Gap(24); scopeMode('DUAL'); },
-  e4f3(){ rectBase(); add('R',h('i',16),h('i',22),{R:100}); wire([[32,16],[32,19]],BLK); wire([[63,5],[61,5],[61,17],[26,17],[26,16]],YEL); },
-  e4f4(){ rectBase(); add('L',h('i',16),h('i',20),{L:2.6e-3,r:0}); add('C',h('h',20),h('h',24),{C:220e-6}); wire([[34,16],[34,19]],BLK);
-    add('R',h('g',20),h('g',28),{R:100}); wire([[38,16],[38,19]],BLK); wire([[63,5],[61,5],[61,17],[30,17],[30,16]],YEL); },
-};
-function seriesRLC(order){
-  base({gen:true}); genTo({f:1000,vpp:5}); scopeStd(); wire([[20,3],[20,6]],RED);
-  const v={R:{R:1},L:{L:2.6e-3,r:0.6},C:{C:47e-6}};
-  add(order[0],h('b',10),h('b',14),v[order[0]]); add(order[1],h('c',14),h('c',18),v[order[1]]); add(order[2],h('d',18),h('d',22),v[order[2]]);
-  wire([[32,10],[32,19]],BLK); ch2Gap(28); scopeMode('DUAL');
-}
-function rectBase(){
-  base({xfmr:true,gen:false}); S.xfmr.vrms=12; scopeStd(false);
-  add('BR',{x:25,y:12});
-  wire([[7,12],[9,12],[9,21],[25,21],[25,16]],YEL); wire([[7,14],[8,14],[8,22],[28,22],[28,16]],YEL);
-  wire([[27,16],[27,19]],BLK);
-  scopeMode('CH1'); S.scope.trig.src=0;
-}
 function loadPreset(id){
   pushHist(); PRESETS[id](); SEL=null; TOOL='select'; afterLoad(true);
 }
@@ -1309,136 +1733,34 @@ function afterLoad(auto){
   clearTimeout(simTimer); runSim(); if(auto){ autoset(); if(SIM.tran) runSim(); }
 }
 
-/* =================== lab sheet =================== */
-const num=s=>parseSI(s);
-const TH={ // theory helpers from the handout component values
-  e4(f,which){ const R=100,C=260e-9,L=2.6e-3,w=2*Math.PI*f; let hr,hi;
-    if(which===1){ [hr,hi]=cdiv(R,0,R,-1/(w*C)); } else { [hr,hi]=cdiv(R,0,R,w*L); }
-    return [2*Math.hypot(hr,hi),deg(Math.atan2(hi,hr))]; },
-};
-const EXPTS=[
- {id:'e1',tab:'Expt 1',title:'Reactance of L and C; series and parallel RLC',sub:'Measure C and L from their reactance, observe waveforms, draw phasors and verify KVL and KCL.',
-  setups:[
-   {t:'Part A · Fig 1, measure C',presets:[['e1f1','Load circuit']],steps:[
-     'Generator: 5 Vpp sine. Circuit: generator → R1 (1 Ω) → C1 (47 µF) → ground. CH1 shows Vs, CH2 shows VC.',
-     'Wire the multimeter: VΩ to column 14 (top half), COM to column 18. That reads VC,rms. Move VΩ to column 10 and COM to 14 to read VR,rms. Then IC,rms = VR,rms / 1 Ω.',
-     'Repeat at 0.5, 1, 1.5 and 2 kHz (type the frequency into the generator). C(exp) and % deviation fill in by themselves.']},
-   {t:'Part A · Fig 2, measure L',presets:[['e1f2','Load circuit']],steps:[
-     'Same layout with L1 (2.6 mH, 0.6 Ω winding resistance) in place of the capacitor.',
-     'Measure VL,rms across L1 and VR,rms across R1 with the multimeter at 1, 1.5, 2 and 4 kHz.',
-     'The winding resistance is why L(exp) drifts at low frequency. Mention it in your report.']},
-   {t:'Part B · Fig 3, series RLC at 1 kHz',presets:[['e1f3a','(a) CH2 = VC'],['e1f3b','(b) CH2 = VL'],['e1f3c','(c) CH2 = VR = I']],steps:[
-     'Each layout puts a different element at the grounded end, so CH2 shows VC, VL or VR (= I, since R = 1 Ω).',
-     'Use Dual mode. Turn on Time cursors, put one on a CH1 peak and one on the nearest CH2 peak: φ = Δt × f × 360°.',
-     'Fill the series table, then check KVL: the phasor sum VR + VL + VC should equal Vs, not the arithmetic sum.']},
-   {t:'Part B · Fig 4, parallel RLC',presets:[['e1f4','Load circuit']],steps:[
-     'Each branch returns to ground through its own 1 Ω sense resistor, so the voltage across it equals the branch current.',
-     'CH2 starts on iR (column 14, bottom half). Select the cyan wire and drag its end handle to column 24 for iC, column 34 for iL, and column 3 for the total current iin (press INV on CH2 for that one).',
-     'The generator COM is set to Floating here. With an earthed COM the scope ground would short the 1 Ω source-sense resistor. Try it to see why.',
-     'Verify KCL: iR + iC + iL (as phasors) = iin.']},
-  ],
-  tables:[
-   {id:'e1t1',title:'Table 1 · Measurement of capacitance',cols:['Freq (Hz)','C','Vs,rms (V)','VC,rms (V)','IC,rms (A)','C (exp)','% Dev'],rows:[['500','47µ'],['1000','47µ'],['1500','47µ'],['2000','47µ']],calc:[5,6],
-    fn(r){const f=num(r[0]),C=num(r[1]),V=num(r[3]),I=num(r[4]); if(f>0&&V>0&&I>0){const Ce=I/(2*Math.PI*f*V); r[5]=fmtSI(Ce,'F',4); r[6]=C>0?((Ce-C)/C*100).toFixed(2):'';}}},
-   {id:'e1t2',title:'Table 2 · Measurement of inductance',cols:['Freq (Hz)','L','Vs,rms (V)','VL,rms (V)','IL,rms (A)','L (exp)','% Dev'],rows:[['1000','2.6m'],['1500','2.6m'],['2000','2.6m'],['4000','2.6m']],calc:[5,6],
-    fn(r){const f=num(r[0]),L=num(r[1]),V=num(r[3]),I=num(r[4]); if(f>0&&V>0&&I>0){const Le=V/(2*Math.PI*f*I); r[5]=fmtSI(Le,'H',4); r[6]=L>0?((Le-L)/L*100).toFixed(2):'';}}},
-   {id:'e1t3',title:'Series RLC at 1 kHz (Fig 3)',cols:['Quantity','Vpeak (V)','Vrms (V)','Phase vs Vin (°)'],rows:[['Vin'],['VC (a)'],['VL (b)'],['VR = I (c)'],['Phasor sum VR+VL+VC']]},
-   {id:'e1t4',title:'Parallel RLC at 1 kHz (Fig 4)',cols:['Current','Ipeak (A)','Irms (A)','Phase vs Vin (°)'],rows:[['iR'],['iC'],['iL'],['iin (measured)'],['iR+iC+iL (phasor)']]},
-   {id:'e1t5',title:'Phase difference ϕ between Vin and I',cols:['Circuit','ϕ experimental (°)','ϕ theoretical (°)'],rows:[['Series (Fig 3c)'],['Parallel (Fig 4)']],
-    theory(rows){ const w=2*Math.PI*1000, XL=w*2.6e-3, XC=1/(w*47e-6); rows[0][2]=deg(Math.atan((XL-XC)/1)).toFixed(1); rows[1][2]=deg(Math.atan((1/XL-1/XC)/(1/1000))).toFixed(1); }},
-  ]},
- {id:'e2',tab:'Expt 2',title:'Series resonance in an AC circuit',sub:'C1 = 100 nF, L = 9.6 mH, R = 330 Ω, 4 Vpp sine. Find fr, the bandwidth and Q.',
-  setups:[{t:'Fig 2 · Series RLC',presets:[['e2','Load circuit']],steps:[
-    'CH1 = source voltage Vs, CH2 = load voltage VR across the 330 Ω resistor. Keep Vs at 4 Vpp (amplitude 2 V).',
-    'Step the generator frequency (use the frequency box, ×10 and ÷10), and record the VR amplitude and the phase between Vs and VR for each row of Table 1.',
-    'Resonance is where the phase is 0° and VR is largest. Take small steps near it.',
-    'At resonance, measure VL and VC with the floating multimeter (VL: VΩ at column 14, COM at column 18; VC: column 10 to column 14). Or put both probes across the part and use Add with CH2 INV.',
-    'Press Plot to draw |VR/Vs| against frequency. Read f1 and f2 at 0.707 of the peak.']}],
-  tables:[
-   {id:'e2t1',title:'Table 1 · Series resonance data',cols:['Sl','f (kHz)','Vs amp (V)','VR amp (V)','Angle Vs–VR (°)','I amp (mA)','Load power (mW)'],
-    rows:[1,2,3,4,4.5,5,5.1,5.2,5.5,6,7,8,10,15,20,30,50,100,200,300].map((f,i)=>[String(i+1),String(f),'2']),calc:[5,6],
-    fn(r){const V=num(r[3]); if(V>=0&&r[3]!==''&&r[3]!=null){ r[5]=(V/330*1000).toFixed(3); r[6]=((V/Math.SQRT2)**2/330*1000).toFixed(3);} },
-    plot:{x:1,xlab:'Frequency (kHz)',ylab:'|VR / Vs|',series:[{label:'|VR/Vs| measured',y:r=>num(r[3])/num(r[2]),c:'--s1'}]}},
-   {id:'e2t2',title:'Table 2 · At resonant frequency',cols:['Parameter','Vs','VR','VL','VC'],rows:[['Amplitude (V)','2'],['Angle (°)','0']]},
-   {id:'e2t3',title:'Resonance summary',cols:['fr theory (kHz)','fr measured (kHz)','f1 (kHz)','f2 (kHz)','BW (kHz)','Q measured','Q theory'],rows:[['']],calc:[4,5],
-    fn(r){const fr=num(r[1]),a=num(r[2]),b=num(r[3]); if(a>0&&b>0){ r[4]=(b-a).toFixed(3); if(fr>0) r[5]=(fr/(b-a)).toFixed(3);} },
-    theory(rows){ const L=9.6e-3,C=100e-9,R=330; rows[0][0]=(1/(2*Math.PI*Math.sqrt(L*C))/1000).toFixed(3); rows[0][6]=(Math.sqrt(L/C)/R).toFixed(3); }},
-  ]},
- {id:'e3',tab:'Expt 3',title:'Power in AC circuits and power-factor correction',sub:'Single-phase and two-wattmeter three-phase power with lamp loads, then lagging and unity pf with the scope.',
-  setups:[
-   {t:'Fig 1 · Single-phase, one wattmeter',presets:[['e3f1','Load circuit']],steps:[
-     'Mains → wattmeter current coil (±I → I) → ammeter A1 → lamp bus. The voltage coil and voltmeter V1 sit across the lamps.',
-     'Click a lamp\'s switch to select it, then click it again to toggle. Record V, I and W with 1, 2 and 3 lamps on.',
-     'S = V × I and pf = P / S fill in automatically.']},
-   {t:'Fig 2 · Three-phase, two wattmeters',presets:[['e3f2','Load circuit']],steps:[
-     'Star-connected lamp load. W1 is in line A, W2 in line C; both voltage coils return to line B. A1–A3 are line ammeters, A4 is the neutral ammeter with switch S1 in the neutral.',
-     'Change each lamp\'s rated power (select it, edit "Rated power") to 100, 200 and 300 W per phase. Use the multimeter across two lines for the line voltage.',
-     'For an unbalanced load, give the phases different wattages. Compare W1 + W2 with the true total with the neutral connected and with S1 open.']},
-   {t:'Fig 3 · R–L load, lagging pf',presets:[['e3f3','Load circuit']],steps:[
-     '5 Vpp, 50 Hz. R2 = 20 Ω and L1 = 20 mH in series, R1 = 1 Ω senses the current. CH1 = Vin, CH2 = I·R1.',
-     'Look at each channel alone, then in Dual mode. Measure Δt between the peaks with the time cursors and convert to degrees. Note which wave lags.']},
-   {t:'Fig 4 · Add C1 for unity pf',presets:[['e3f4','Load circuit']],steps:[
-     'C1 = 47 µF is added across the R–L branch. Repeat the phase measurement.',
-     'Work out the C1 that gives exactly unity pf and compare it with 47 µF.']},
-  ],
-  tables:[
-   {id:'e3t1',title:'Table 1 · Single-phase power',cols:['No. of bulbs','Line V rms','Line I rms','Apparent S (VA)','Power P (W)','pf = P/S'],rows:[['1'],['2'],['3']],calc:[3,5],
-    fn(r){const V=num(r[1]),I=num(r[2]),Pw=num(r[4]); if(V>0&&I>0){ const Sa=V*I; r[3]=Sa.toFixed(2); if(Pw>=0&&r[4]!=='') r[5]=(Pw/Sa).toFixed(3);} }},
-   {id:'e3t2',title:'Table 2 · Three-phase power (two-wattmeter)',cols:['A','B','C','Line V rms','Line I rms','S = √3VI','P1 (W)','P2 (W)','P = P1+P2','pf = P/S','pf from tan⁻¹'],
-    rows:[['100W','100W','100W'],['200W','200W','200W'],['300W','300W','300W']],calc:[5,8,9,10],
-    fn(r){const V=num(r[3]),I=num(r[4]),p1=num(r[6]),p2=num(r[7]); let Sa; if(V>0&&I>0){Sa=Math.sqrt(3)*V*I; r[5]=Sa.toFixed(1);} if(isFinite(p1)&&isFinite(p2)&&r[6]!==''&&r[7]!==''){ const Pt=p1+p2; r[8]=Pt.toFixed(1); if(Sa) r[9]=(Pt/Sa).toFixed(3); r[10]=Math.cos(Math.atan(Math.sqrt(3)*(p2-p1)/(p2+p1))).toFixed(3);} }},
-   {id:'e3t3',title:'Power-factor table',cols:['','Phase diff exp (°)','Phase diff theory (°)','pf exp','pf theory'],rows:[['Lagging pf'],['Unity pf']],calc:[3],
-    fn(r){const a=num(r[1]); if(isFinite(a)&&r[1]!=='') r[3]=Math.cos(a*Math.PI/180).toFixed(4);},
-    theory(rows){ const w=2*Math.PI*50, R2=20, L=20e-3, R1=1, C=47e-6;
-      const lag=deg(Math.atan2(w*L,R1+R2)); rows[0][2]=(-lag).toFixed(2); rows[0][4]=Math.cos(lag*Math.PI/180).toFixed(4);
-      const [yr,yi]=cdiv(1,0,R2,w*L); const [zr,zi]=cdiv(1,0,yr,yi+w*C); const ph=deg(Math.atan2(zi,zr+R1)); rows[1][2]=(-ph).toFixed(2); rows[1][4]=Math.cos(ph*Math.PI/180).toFixed(4); }},
-  ]},
- {id:'e4',tab:'Expt 4',title:'Frequency response of L and C; LC low-pass filter',sub:'A two-way passive crossover (R1 = R2 = 100 Ω, C = 260 nF, L = 2.6 mH), then a bridge rectifier with an LC filter.',
-  setups:[
-   {t:'Fig 2 · Crossover network',presets:[['e4f2','Load circuit']],steps:[
-     '2 Vpp sine. Branch 1: C → R1 (V1, the tweeter output). Branch 2: L → R2 (V2, the woofer output). CH1 = Ein.',
-     'CH2 starts on V1 (column 14). For V2, drag the cyan wire\'s end to column 30.',
-     'For each frequency in Tables 2 and 3, record |V| in Vpp and the phase of CH2 relative to CH1. Use Auto set after each frequency change.',
-     'Press Fill theory to compute the theoretical columns, then Plot to compare.']},
-   {t:'Fig 3 · Full-wave rectifier, unfiltered',presets:[['e4f3','Load circuit']],steps:[
-     'The 230/12 V transformer secondary is isolated, so the scope ground can sit on the bridge − terminal. CH1 is across the 100 Ω load.',
-     'Sketch the waveform (DC coupling). Note the peak, the 100 Hz ripple frequency and the multimeter DC reading.',
-     'Try replacing the transformer with the function generator (12 Vpp, 50 Hz, earthed COM) to see what an earthed source does to a bridge.']},
-   {t:'Fig 4 · With the LC low-pass filter',presets:[['e4f4','Load circuit']],steps:[
-     'L = 2.6 mH in series, C = 220 µF across the 100 Ω load.',
-     'Compare the ripple with Fig 3. Switch CH1 to AC coupling and lower Volts/div to see the ripple clearly.']},
-  ],
-  tables:[
-   {id:'e4t1',title:'Table 1 · Crossover frequency',cols:['Components','Using R1 = XC (Hz)','Using R2 = XL (Hz)'],rows:[['R1=R2=100 Ω, C=260 nF, L=2.6 mH']],
-    theory(rows){ rows[0][1]=(1/(2*Math.PI*100*260e-9)).toFixed(1); rows[0][2]=(100/(2*Math.PI*2.6e-3)).toFixed(1); }},
-   {id:'e4t2',title:'Table 2 · Output V1 across R1',cols:['f (Hz)','|V1| theory (Vpp)','∠V1 theory (°)','|V1| exp (Vpp)','∠V1 exp (°)'],rows:['100','200','500','1k','2k','5k','10k','20k','25k','30k'].map(f=>[f]),
-    theory(rows){ for(const r of rows){ const f=num(r[0]); if(f>0){ const [m,a]=TH.e4(f,1); r[1]=m.toFixed(4); r[2]=a.toFixed(2);} } },
-    plot:{x:0,xlab:'Frequency (Hz)',ylab:'|V| (Vpp)',join:'e4t3',series:[{label:'V1 measured',y:r=>num(r[3]),c:'--s1'},{label:'V1 theory',y:r=>num(r[1]),c:'--s1',dash:true},{label:'V2 measured',y:r=>num(r[3]),c:'--s2',from:'e4t3'},{label:'V2 theory',y:r=>num(r[1]),c:'--s2',dash:true,from:'e4t3'}]}},
-   {id:'e4t3',title:'Table 3 · Output V2 across R2',cols:['f (Hz)','|V2| theory (Vpp)','∠V2 theory (°)','|V2| exp (Vpp)','∠V2 exp (°)'],rows:['100','200','500','1k','2k','5k','10k','20k','25k','30k'].map(f=>[f]),
-    theory(rows){ for(const r of rows){ const f=num(r[0]); if(f>0){ const [m,a]=TH.e4(f,2); r[1]=m.toFixed(4); r[2]=a.toFixed(2);} } },
-    plot:{x:0,xlab:'Frequency (Hz)',ylab:'Phase (°)',series:[{label:'∠V1 measured',y:r=>num(r[4]),c:'--s1',from:'e4t2'},{label:'∠V1 theory',y:r=>num(r[2]),c:'--s1',dash:true,from:'e4t2'},{label:'∠V2 measured',y:r=>num(r[4]),c:'--s2'},{label:'∠V2 theory',y:r=>num(r[2]),c:'--s2',dash:true}]}},
-   {id:'e4t4',title:'Table 4 · Rectifier output',cols:['Quantity','Unfiltered (Fig 3)','Filtered (Fig 4)'],rows:[['Vmax (V)'],['Vmin (V)'],['Ripple (Vpp)'],['Vdc, multimeter (V)'],['Ripple frequency (Hz)']]},
-  ]},
-];
 let TAB={}; try{TAB=JSON.parse(localStorage.getItem('eee106.tables.v1')||'{}');}catch(e){}
 let GUIDE='e2';
+/* show options in a fixed but varied order, so the right answer is not always first */
+const quizOrder=(q,qi)=>{ const n=q.o.length, k=(qi*2+1)%n; return q.o.map((_,i)=>(i+k)%n); };
+let QZ={}; try{QZ=JSON.parse(localStorage.getItem('eee106.quiz.v1')||'{}');}catch(e){}
 const tblById=id=>{ for(const e of EXPTS) for(const t of e.tables) if(t.id===id) return t; };
-function tblRows(t){ if(!TAB[t.id]) TAB[t.id]=t.rows.map(r=>t.cols.map((_,i)=>r[i]!=null?String(r[i]):'')); return TAB[t.id]; }
+function tblRows(t){ if(!TAB[t.id]) TAB[t.id]=t.rows.map(r=>t.cols.map((_,i)=>r[i]!=null?String(r[i]):''));
+  for(const r of TAB[t.id]) while(r.length<t.cols.length) r.push('');   // tables that gained columns keep old entries
+  return TAB[t.id]; }
 function saveTab(){ try{localStorage.setItem('eee106.tables.v1',JSON.stringify(TAB));}catch(e){} }
 function renderGuide(){
   const ex=EXPTS.find(e=>e.id===GUIDE);
   let s=`<div class="tabs" role="tablist">${EXPTS.map(e=>`<button class="k${EXP_KIND[e.id]}" data-gtab="${e.id}" aria-pressed="${e.id===GUIDE}">${e.tab}</button>`).join('')}</div>`;
   s+=`<div class="gwrap k${EXP_KIND[ex.id]}">`;
   s+=`<div><div class="eyebrow">EEE 106 · Experiment ${ex.id.slice(1)}</div><h2 class="gtitle">${ex.title}</h2><p class="gsub">${ex.sub}</p></div>`;
+  s+=`<details class="princ"><summary>Key principles</summary>${PRINCIPLES[ex.id]}</details>`;
+  s+=`<details class="quiz" ${QZ[ex.id]&&Object.keys(QZ[ex.id]).length?'open':''}><summary>Pre-lab check (${QUIZ[ex.id].length} questions)</summary>${QUIZ[ex.id].map((q,qi)=>{ const ans=QZ[ex.id]&&QZ[ex.id][qi];
+    return `<div class="qq"><div class="qtext">${qi+1}. ${q.q}</div><div class="qopts">${quizOrder(q,qi).map(oi=>`<button data-qz="${ex.id}:${qi}:${oi}" class="${ans!=null?(oi===q.a?'right':(oi===ans?'wrong':'')):''}" ${ans!=null?'disabled':''}>${q.o[oi]}</button>`).join('')}</div>${ans!=null?`<div class="qwhy ${ans===q.a?'right':'wrong'}">${ans===q.a?'Correct.':'Not quite.'} ${q.w}</div>`:''}</div>`; }).join('')}
+    ${QZ[ex.id]&&Object.keys(QZ[ex.id]).length===QUIZ[ex.id].length?`<div class="qscore">Score: ${QUIZ[ex.id].filter((q,i)=>QZ[ex.id][i]===q.a).length} / ${QUIZ[ex.id].length} <button class="btn" data-qreset="${ex.id}">Try again</button></div>`:''}</details>`;
   s+=`<div class="eyebrow">Setups</div>`;
   for(const st of ex.setups){
     s+=`<div class="setup"><h4>${st.t}</h4><div class="acts">${st.presets.map(([id,l])=>`<button class="btn primary" data-preset="${id}">${l}</button>`).join('')}<button class="btn" data-empty="${st.presets[0][0]}">Build it myself</button></div><ol>${st.steps.map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
   }
-  s+=`<div class="eyebrow">Data tables</div>`;
+  s+=`<div class="tblhead"><div class="eyebrow">Data tables</div><button class="btn" data-exportall="${ex.id}">Export all results</button></div>`;
   for(const t of ex.tables){
     const rows=tblRows(t);
     s+=`<div class="tblcard"><div class="tblhead"><h4>${t.title}</h4><div class="tblacts">${t.theory?`<button data-th="${t.id}">Fill theory</button>`:''}${t.plot?`<button data-plot="${t.id}">Plot</button>`:''}<button data-csv="${t.id}">Copy CSV</button><button data-clr="${t.id}">Reset</button></div></div>
-      <div class="tblwrap"><table class="dt"><thead><tr>${t.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr>${r.map((v,ci)=>`<td><input data-t="${t.id}" data-r="${ri}" data-c="${ci}" value="${String(v).replace(/"/g,'&quot;')}" class="${(t.calc||[]).includes(ci)?'calc':''}" aria-label="${t.cols[ci]} row ${ri+1}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      ${t.note?`<p class="note" style="margin:0 0 4px">${t.note}</p>`:''}<div class="tblwrap"><table class="dt"><thead><tr>${t.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr>${r.map((v,ci)=>`<td><input data-t="${t.id}" data-r="${ri}" data-c="${ci}" value="${String(v).replace(/"/g,'&quot;')}" class="${(t.calc||[]).includes(ci)?'calc':''}" aria-label="${t.cols[ci]} row ${ri+1}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <div class="plot" id="plot_${t.id}"></div></div>`;
   }
   s+=`</div><div class="help helpbox"><div class="eyebrow">How the bench works</div>
@@ -1446,7 +1768,9 @@ function renderGuide(){
     <div><b>Parts.</b> Pick a part, click the first hole, then the second. Select it to edit its value. Drag a part to move it, drag its round handles to move one leg.</div>
     <div><b>Wires.</b> Wire tool: click a hole, click empty spots for bends, finish on a hole or terminal. Instrument terminals are the round posts.</div>
     <div><b>Earth.</b> The generator COM, the scope ground clip, mains N and the 3-phase N are all earthed, as in the lab. The multimeter and the transformer secondary float.</div>
-    <div><b>Values.</b> Type with SI prefixes: 4.7k, 100n, 2.6m, 47u.</div></div>`;
+    <div><b>Values.</b> Type with SI prefixes: 4.7k, 100n, 2.6m, 47u.</div>
+    <div><b>Circuit check.</b> Problems found in your wiring are listed under the bench and circled on the board. Click one to select the part.</div>
+    <div>Version ${APP_VERSION}. Models and their limits are described in TESTING.md in the project repository.</div></div>`;
   $('#guide').innerHTML=s;
 }
 $('#guide').addEventListener('click',e=>{
@@ -1460,6 +1784,11 @@ $('#guide').addEventListener('click',e=>{
     const done=()=>{ b.textContent='Copied'; setTimeout(()=>{ if(b.isConnected) b.textContent='Copy CSV'; },1500); };
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(csv).then(done,()=>showText('Table as CSV',csv)); else showText('Table as CSV',csv); return; }
   if(d.plot){ drawPlot(d.plot); return; }
+  if(d.qz){ const [ex,qi,oi]=d.qz.split(':'); QZ[ex]=QZ[ex]||{}; QZ[ex][+qi]=+oi; try{localStorage.setItem('eee106.quiz.v1',JSON.stringify(QZ));}catch(_){} renderGuide(); return; }
+  if(d.qreset){ delete QZ[d.qreset]; try{localStorage.setItem('eee106.quiz.v1',JSON.stringify(QZ));}catch(_){} renderGuide(); const el=$('#guide .quiz'); if(el) el.open=true; return; }
+  if(d.exportall){ const ex=EXPTS.find(e=>e.id===d.exportall); const q=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+    const csv=ex.tables.map(t=>[[t.title],t.cols,...tblRows(t)].map(r=>r.map(x=>q(String(x))).join(',')).join('\n')).join('\n\n');
+    showText('Results: '+ex.tab+' (CSV)',csv,false,'eee106-'+ex.id+'-results.csv','text/csv'); return; }
 });
 $('#guide').addEventListener('input',e=>{
   const i=e.target.closest('input[data-t]'); if(!i) return; const t=tblById(i.dataset.t); const rows=tblRows(t); const r=rows[+i.dataset.r]; r[+i.dataset.c]=i.value;
@@ -1503,15 +1832,17 @@ function drawPlot(id){
 }
 
 /* =================== import / export =================== */
-function showText(title,text,editable=false){
+function showText(title,text,editable=false,fname='',mime='application/json'){
   const m=$('#modal'); m.hidden=false;
-  m.innerHTML=`<div class="modal" role="dialog" aria-label="${title}"><h3>${title}</h3><textarea id="mTxt" ${editable?'':'readonly'} spellcheck="false"></textarea><div class="row"><button class="btn primary" id="mCopy">Copy</button>${editable?'<button class="btn" id="mLoad">Load this</button>':''}<span class="spacer" style="flex:1"></span><button class="btn" id="mClose">Close</button></div><p class="note" id="mNote">${editable?'Paste a circuit exported from this bench.':'Save this text in a .json file. Import it later with Import circuit.'}</p></div>`;
+  const note=fname.endsWith('.csv')?'Download the file, or copy and paste into Excel or Google Sheets.':(fname?'Download the file, or copy this text into a .json file. Load it later with Import circuit.':'');
+  m.innerHTML=`<div class="modal" role="dialog" aria-label="${title}"><h3>${title}</h3><textarea id="mTxt" ${editable?'':'readonly'} spellcheck="false"></textarea><div class="row">${fname?'<button class="btn primary" id="mDl">Download</button>':''}<button class="btn ${fname?'':'primary'}" id="mCopy">Copy</button><span class="spacer" style="flex:1"></span><button class="btn" id="mClose">Close</button></div><p class="note" id="mNote">${note}</p></div>`;
+  if(fname) $('#mDl').onclick=()=>{ try{ const u=URL.createObjectURL(new Blob([text],{type:mime})); const a=document.createElement('a'); a.href=u; a.download=fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); $('#mNote').textContent='If no download started, use Copy instead.'; }catch(_){ $('#mNote').textContent='Download is blocked here. Use Copy instead.'; } };
   $('#mTxt').value=text;
   $('#mClose').onclick=()=>{m.hidden=true;};
   $('#mCopy').onclick=()=>{ const t=$('#mTxt'); const ok=()=>{$('#mNote').textContent='Copied to the clipboard.';}; if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok,()=>{t.select();}); else t.select(); };
 }
-$('#bExport').onclick=()=>showText('Export circuit',JSON.stringify(S,null,1));
-$('#fImport').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ try{ const o=JSON.parse(rd.result); if(!o||!Array.isArray(o.parts)) throw 0; pushHist(); S=Object.assign(freshState(),o); SEL=null; afterLoad(false); }catch(_){ showText('Import failed','That file is not a circuit exported from this bench.'); } }; rd.readAsText(f); e.target.value=''; });
+$('#bExport').onclick=()=>showText('Export circuit',JSON.stringify(S,null,1),false,'eee106-circuit.json');
+$('#fImport').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ try{ const o=JSON.parse(rd.result); if(!o||!Array.isArray(o.parts)) throw 0; pushHist(); S=normalizeState(o); SEL=null; afterLoad(false); }catch(_){ showText('Import failed','That file is not a circuit exported from this bench.'); } }; rd.readAsText(f); e.target.value=''; });
 $('#bUndo').onclick=undo;
 $('#bClear').onclick=e=>{ const b=e.currentTarget; if(b.dataset.armed){ pushHist(); S.parts=[]; SEL=null; delete b.dataset.armed; b.textContent='Clear board'; afterLoad(false); } else { b.dataset.armed='1'; b.textContent='Click again to clear'; setTimeout(()=>{ delete b.dataset.armed; b.textContent='Clear board'; },3000); } };
 
@@ -1520,7 +1851,7 @@ try{ if(localStorage.getItem('eee106.qs')==='0') $('#qsbar').hidden=true; }catch
 $('#qsClose').onclick=()=>{ $('#qsbar').hidden=true; try{localStorage.setItem('eee106.qs','0');}catch(e){} };
 function boot(){
   let loaded=false;
-  try{ const raw=localStorage.getItem('eee106.bench.v1'); if(raw){ const o=JSON.parse(raw); if(o&&Array.isArray(o.parts)){ S=Object.assign(freshState(),o); S.scope=Object.assign(freshState().scope,o.scope); loaded=true; } } }catch(e){}
+  try{ const raw=localStorage.getItem('eee106.bench.v1'); if(raw){ const o=JSON.parse(raw); if(o&&Array.isArray(o.parts)){ S=normalizeState(o); loaded=true; } } }catch(e){}
   try{ GUIDE=localStorage.getItem('eee106.tab')||'e2'; }catch(e){}
   renderGuide(); setView(); fitView();
   if(loaded) afterLoad(false); else { PRESETS.e2(); afterLoad(true); }

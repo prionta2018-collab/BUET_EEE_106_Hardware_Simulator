@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to the EEE 106 Virtual Bench are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
+uses [semantic versioning](https://semver.org/).
+
+## [1.1.0] — unreleased
+
+A review focused on scientific reliability. All four experiments and their ready-made circuits
+are unchanged in wiring and component values. See [TESTING.md](TESTING.md) for the test results.
+
+### Fixed
+- **Transient solver accuracy.** Replaced Backward-Euler integration with second-order BDF2.
+  Backward Euler damped resonant circuits by 2.3 % in amplitude and made the filtered rectifier
+  output (Expt 4 Fig 4) read 0.75 % low. Transient results now agree with the exact AC solution
+  within 1 × 10⁻⁴.
+- **Steady state is verified** for transient simulations: the solver integrates whole periods
+  until two successive periods agree, instead of a fixed 30 periods. It warns if steady state is
+  not reached.
+- **Exact averaging windows.** The transient capture uses a whole number of steps per period, so
+  rms, average and power readings no longer carry an error of up to about 0.1 %.
+- **Diode solver failures are reported** instead of being ignored.
+- **Node leakage (gmin) reduced** from 1 GΩ to 1 TΩ, removing an error of up to 3 × 10⁻⁴ in
+  megohm-level circuits.
+- A **shorted ammeter or wattmeter current coil** no longer makes the circuit unsolvable; it is
+  reported with an explanation.
+- **Invalid component values** (0 or negative R, L, C, lamp ratings) are refused in the part panel.
+- **Saved and imported circuits are validated** and repaired, so a malformed file cannot break the page.
+- Expt 1 Fig 2 instructions overstated the effect of the inductor's winding resistance at
+  1–4 kHz. The text is corrected.
+
+### Added
+- **Circuit check** under the bench. It reports unconnected legs and wire ends, parts shorted
+  within a breadboard strip, ammeters in parallel, voltmeters in series, a scope measuring a
+  circuit with no earth reference, earth loops between earthed instruments, wires to
+  instruments that are off the bench, invalid values, and the cause of short circuits. Affected
+  parts are circled on the board. Intentionally floating circuits are not flagged.
+- **Comparison with theory** in the lab tables: % deviation and phase-error columns for Expt 4
+  Tables 2–3 and the Expt 3 power-factor table. The Expt 1 phase table now shows the handout
+  formula **and** the value for the circuit as built, with the sign convention stated.
+- **Expt 2 summary:** theoretical f₁, f₂ and bandwidth.
+- **Key principles** and a four-question **pre-lab check** with explanations for each experiment.
+- **Export all results** of an experiment as CSV (download, or copy where downloads are blocked).
+  Export circuit can also download a `.json` file.
+- **Pinch-to-zoom** on the bench and larger drag handles on touch screens.
+- **Test suite:** `tests/run-tests.js` (170 scientific checks, Node.js only) and
+  `tests/ui-smoke.js` (27 browser checks, Playwright).
+- Documentation: `TESTING.md`, this changelog, `CITATION.cff`, an expanded `README.md` and
+  screenshots in `docs/screenshots/`.
+
+### Changed
+- The script is split into an `engine` block (models and maths, no DOM access) and a `ui` block,
+  still in the single file `EEE106-Virtual-Lab.html`.
+- The ammeter and voltmeter mode button reads **RMS** instead of AC, because it measures true RMS
+  including any DC component (unlike the multimeter's AC-coupled V~ range).
+
+## [1.0.0] — 2026-12-02
+
+First public version, uploaded to GitHub.
+
+- Breadboard with connected strips and rails, jumper wires, and parts: resistor, capacitor,
+  inductor, diode, bridge rectifier, lamp, switch, ammeter, voltmeter and ground.
+- Instruments: function generator, two-channel oscilloscope with cursors and readouts,
+  multimeter, two wattmeters, 230/12 V transformer, single-phase mains and a three-phase supply.
+- AC steady-state (phasor) solver for linear circuits and a transient solver for diode circuits.
+- Ready-made circuits, instructions and data tables for EEE 106 Experiments 1–4, with theory
+  fill, plots and CSV copy.
+- Colour-coded interface, light and dark themes, undo, and circuit export/import.
