@@ -10,6 +10,13 @@ uses [semantic versioning](https://semver.org/).
 - **User manual** for version 1.1: `docs/EEE106-Virtual-Bench-User-Manual.pdf` (29 pages, A4), with
   its editable source in `docs/manual/`. It covers the bench, every instrument, the circuit check,
   the lab sheet (principles, pre-lab check, comparison columns, export) and all four experiments.
+- **User manual button** in the lab's header (and a link in "How the bench works"), so the manual
+  can be opened from the lab itself.
+- **Browser tab icon** (an oscilloscope screen), as SVG with PNG versions for Safari and phone home screens.
+
+### Fixed
+- `CITATION.cff`: author indentation, which made the file invalid YAML.
+- The page title is now in the document head.
 
 ## [1.1.0] — 2026-12-02
 

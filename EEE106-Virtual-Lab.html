@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>body{margin:0}[hidden]{display:none!important}</style>
+<title>EEE 106 Virtual Bench</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect x=%222%22 y=%226%22 width=%2260%22 height=%2252%22 rx=%2211%22 fill=%22%230b1512%22/%3E%3Cpath d=%22M9 29Q17 8 25 29T41 29T57 29%22 fill=%22none%22 stroke=%22%23f2cf2e%22 stroke-width=%225%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M9 42Q17 25 25 42T41 42T57 42%22 fill=%22none%22 stroke=%22%2343cdf0%22 stroke-width=%224%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0b1512">
 </head>
 <body>
-<title>EEE 106 Virtual Bench</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,7 +56,7 @@ h1,h2,h3,h4{font-family:var(--f-head);margin:0;text-wrap:balance;letter-spacing:
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btn,button.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 11px;font-size:13px;font-weight:500;line-height:1.2}
+.btn,button.btn{text-decoration:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 11px;font-size:13px;font-weight:500;line-height:1.2}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .btn.warn{color:var(--warn);border-color:var(--warn)}
@@ -263,6 +267,7 @@ table.dt{border-collapse:collapse;font-size:12px;width:100%;font-variant-numeric
     <div><h1>EEE 106 Virtual Bench</h1><p>Electrical Circuits II lab. Build on the breadboard, measure with the instruments.</p></div>
   </div>
   <div class="topact">
+    <a class="btn primary" id="bManual" href="https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/docs/EEE106-Virtual-Bench-User-Manual.pdf" target="_blank" rel="noopener" title="Open the user manual (PDF) in a new tab">User manual</a>
     <button class="btn" id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
     <button class="btn" id="bClear">Clear board</button>
     <button class="btn" id="bExport">Export circuit</button>
@@ -1770,6 +1775,7 @@ function renderGuide(){
     <div><b>Earth.</b> The generator COM, the scope ground clip, mains N and the 3-phase N are all earthed, as in the lab. The multimeter and the transformer secondary float.</div>
     <div><b>Values.</b> Type with SI prefixes: 4.7k, 100n, 2.6m, 47u.</div>
     <div><b>Circuit check.</b> Problems found in your wiring are listed under the bench and circled on the board. Click one to select the part.</div>
+    <div><b>User manual.</b> The full illustrated guide is the <a href="https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/docs/EEE106-Virtual-Bench-User-Manual.pdf" target="_blank" rel="noopener">User manual (PDF)</a>.</div>
     <div>Version ${APP_VERSION}. Models and their limits are described in TESTING.md in the project repository.</div></div>`;
   $('#guide').innerHTML=s;
 }

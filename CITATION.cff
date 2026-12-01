@@ -1,11 +1,5 @@
 # Citation metadata for this software. See https://citation-file-format.github.io/
 #
-# TODO (maintainer): replace the author entry below with the real author name(s), e.g.
-#   - family-names: "..."
-#     given-names: "..."
-#     affiliation: "..."      # only if you want an affiliation listed
-#     orcid: "https://orcid.org/..."   # optional
-# Add a `doi:` field only if you archive a release (for example on Zenodo) and receive one.
 cff-version: 1.2.0
 message: "If you use this software in teaching or research, please cite it using these metadata."
 type: software
@@ -17,7 +11,7 @@ abstract: >-
   supplies. A phasor (AC steady-state) solver handles linear circuits and a BDF2 transient solver
   handles diode circuits. The validation approach and its limits are documented in TESTING.md.
 authors:
-    - family-names: "Pandit"
+  - family-names: "Pandit"
     given-names: "Prionta"
 repository-code: "https://github.com/prionta2018-collab/BUET_EEE_106_Hardware_Simulator"
 url: "https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/"
