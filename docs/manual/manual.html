@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EEE 106 Virtual Bench User Manual</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+@page{size:A4;margin:18mm 16mm 18mm 16mm}
+:root{
+  --ink:#15201d;--muted:#56645f;--line:#cdd6d2;--panel2:#f2f5f4;
+  --gen:#c4581a;--gen-bg:#fdebdd;--scope:#0b7f74;--scope-bg:#daf2ee;--dmm:#946f00;--dmm-bg:#fbf1cf;
+  --meter:#6b3fb8;--meter-bg:#ede5fa;--supply:#b8324f;--supply-bg:#fbe3e9;--part:#2763c0;--part-bg:#e1ebfb;
+  --semi:#24803b;--semi-bg:#dff2e3;--draw:#3d4a57;--draw-bg:#e6eaee;
+  --f-head:'IBM Plex Sans Condensed','Arial Narrow',sans-serif;--f-body:'IBM Plex Sans',Arial,sans-serif;--f-mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font:10.4pt/1.5 var(--f-body);color:var(--ink)}
+h1,h2,h3,h4{font-family:var(--f-head);margin:0;line-height:1.2}
+h2{font-size:21pt;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+h2 .num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;color:#fff;font-size:16pt;background:var(--k)}
+h3{font-size:13.5pt;font-weight:700;color:var(--k,var(--ink));margin:16px 0 6px;break-after:avoid}
+h4{break-after:avoid}
+h4{font-size:11pt;font-weight:700;margin:10px 0 4px}
+p{margin:0 0 8px}
+ul,ol{margin:0 0 8px;padding-left:20px}
+li{margin-bottom:3px}
+code,kbd,.mono{font-family:var(--f-mono);font-size:9.2pt}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff}
+b{font-weight:600}
+section.chapter{break-before:page;--k:var(--draw);--kb:var(--draw-bg)}
+.k-gen{--k:var(--gen);--kb:var(--gen-bg)}.k-scope{--k:var(--scope);--kb:var(--scope-bg)}.k-dmm{--k:var(--dmm);--kb:var(--dmm-bg)}
+.k-meter{--k:var(--meter);--kb:var(--meter-bg)}.k-supply{--k:var(--supply);--kb:var(--supply-bg)}.k-part{--k:var(--part);--kb:var(--part-bg)}
+.k-semi{--k:var(--semi);--kb:var(--semi-bg)}.k-draw{--k:var(--draw);--kb:var(--draw-bg)}
+.chapter-head{background:var(--kb);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.chapter-head p{margin:4px 0 0;color:var(--ink)}
+figure{margin:8px 0 12px;break-inside:avoid}
+figure img{max-width:100%;max-height:100mm;width:auto;display:block;margin:0 auto;border:1px solid var(--line);border-radius:8px}
+figure.half img{max-width:62%}
+figure.small img{width:46%;margin:0 auto}
+figcaption{font-size:8.8pt;color:var(--muted);margin-top:4px;text-align:center}
+.box{border-radius:10px;padding:9px 12px 9px 12px;margin:8px 0 10px;break-inside:avoid;background:var(--bb);border:1px solid var(--bl)}
+.box .t{font-family:var(--f-head);font-weight:700;font-size:10.5pt;color:var(--bt);display:block;margin-bottom:2px;text-transform:uppercase;letter-spacing:.05em}
+.box p:last-child,.box ul:last-child,.box ol:last-child{margin-bottom:0}
+.tip{--bb:var(--part-bg);--bl:#b6cdf2;--bt:var(--part)}
+.note{--bb:var(--dmm-bg);--bl:#ecd98e;--bt:var(--dmm)}
+.warn{--bb:var(--supply-bg);--bl:#f0b7c4;--bt:var(--supply)}
+.good{--bb:var(--semi-bg);--bl:#a9d9b4;--bt:var(--semi)}
+table{border-collapse:collapse;width:100%;font-size:9.4pt;margin:6px 0 10px;break-inside:avoid}
+th{background:var(--kb,var(--panel2));text-align:left;padding:5px 7px;font-weight:600;border-bottom:1.5px solid var(--k,var(--line))}
+td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle;margin-right:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.card{background:var(--kb);border-radius:10px;padding:10px;break-inside:avoid}
+.card>b:first-child{color:var(--k);display:block;font-family:var(--f-head);font-size:11pt;margin-bottom:2px}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:24px 1fr;gap:8px;margin-bottom:6px}
+.steps li::before{content:counter(s);width:22px;height:22px;border-radius:50%;background:var(--k);color:#fff;font-weight:700;font-size:9pt;display:grid;place-items:center;font-family:var(--f-head)}
+/* cover */
+.cover{height:257mm;display:flex;flex-direction:column;justify-content:space-between;padding:6mm 2mm}
+.cover .band{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;height:10px}
+.cover .band span{border-radius:3px}
+.cover h1{font-size:44pt;font-weight:700;letter-spacing:-.01em;line-height:1.02}
+.cover .sub{font-size:15pt;color:var(--muted);margin-top:10px;max-width:150mm}
+.cover .scope{background:#061210;border-radius:14px;padding:14px;border:4px solid #26302d}
+.cover .meta{display:flex;justify-content:space-between;color:var(--muted);font-size:10pt;border-top:1px solid var(--line);padding-top:10px}
+.toc{list-style:none;padding:0;margin:0;columns:1}
+.toc li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:var(--kb);margin-bottom:6px;font-size:11pt}
+.toc li .n{width:24px;height:24px;border-radius:6px;background:var(--k);color:#fff;display:grid;place-items:center;font-weight:700;font-family:var(--f-head)}
+.toc li span.d{color:var(--muted);font-size:9.5pt;margin-left:auto}
+.avoid{break-inside:avoid}
+</style>
+</head>
+<body>
+
+<!-- ===================== COVER ===================== -->
+<div class="cover">
+  <div>
+    <div class="band"><span style="background:var(--part)"></span><span style="background:var(--gen)"></span><span style="background:var(--scope)"></span><span style="background:var(--dmm)"></span><span style="background:var(--meter)"></span><span style="background:var(--supply)"></span><span style="background:var(--semi)"></span></div>
+    <div style="margin-top:26mm">
+      <div class="mono" style="color:var(--scope);font-weight:600;letter-spacing:.12em">USER MANUAL</div>
+      <h1>EEE 106<br>Virtual Bench</h1>
+      <p class="sub">A virtual laboratory for Electrical Circuits II (Hardware). How to build circuits on the breadboard, use the instruments, and carry out Experiments 1 to 4.</p>
+    </div>
+  </div>
+  <div class="cover scope" style="height:auto;display:block">
+    <svg viewBox="0 0 600 170" width="100%" aria-hidden="true">
+      <g stroke="rgba(130,200,175,.18)" stroke-width="1">
+        <path d="M0 0V170M60 0V170M120 0V170M180 0V170M240 0V170M300 0V170M360 0V170M420 0V170M480 0V170M540 0V170M600 0V170M0 0H600M0 42.5H600M0 85H600M0 127.5H600M0 170H600"/>
+      </g>
+      <path d="M0 85 C30 20, 45 20, 75 85 S120 150, 150 85 S195 20, 225 85 S270 150, 300 85 S345 20, 375 85 S420 150, 450 85 S495 20, 525 85 S570 150, 600 85" fill="none" stroke="#f2cf2e" stroke-width="3"/>
+      <path d="M0 60 C25 40, 50 40, 75 75 S115 130, 150 110 S190 40, 225 60 S265 130, 300 110 S340 40, 375 60 S415 130, 450 110 S490 40, 525 60 S565 130, 600 110" fill="none" stroke="#43cdf0" stroke-width="3" transform="translate(0,-10)"/>
+    </svg>
+  </div>
+  <div class="meta"><span>Covers Experiments 1–4 · Software version 1.1</span><span>December 2026</span></div>
+</div>
+
+<!-- ===================== CONTENTS ===================== -->
+<section class="chapter">
+  <h2>Contents</h2>
+  <ul class="toc">
+    <li class="k-draw"><span class="n">1</span>Getting started<span class="d">Opening the app, the screen, quick start</span></li>
+    <li class="k-part"><span class="n">2</span>The breadboard<span class="d">How the holes and rails connect</span></li>
+    <li class="k-part"><span class="n">3</span>Building circuits<span class="d">Parts, wires, values, the circuit check</span></li>
+    <li class="k-gen"><span class="n">4</span>Function generator<span class="d">Waveform, frequency, amplitude, grounding</span></li>
+    <li class="k-scope"><span class="n">5</span>Oscilloscope<span class="d">Channels, timebase, trigger, cursors, readouts</span></li>
+    <li class="k-dmm"><span class="n">6</span>Multimeter and meters<span class="d">Multimeter, ammeter, voltmeter, wattmeters</span></li>
+    <li class="k-supply"><span class="n">7</span>AC supplies and earthing<span class="d">Transformer, mains, 3-phase, what is earthed</span></li>
+    <li class="k-meter"><span class="n">8</span>The lab sheet<span class="d">Principles, pre-lab check, tables, export</span></li>
+    <li class="k-semi"><span class="n">9</span>Doing the experiments<span class="d">Walk-through for Experiments 1–4</span></li>
+    <li class="k-draw"><span class="n">10</span>Saving, sharing and GitHub<span class="d">Export, import, downloading, hosting</span></li>
+    <li class="k-supply"><span class="n">11</span>Troubleshooting and FAQ<span class="d">When readings look wrong</span></li>
+    <li class="k-draw"><span class="n">12</span>Quick reference<span class="d">Shortcuts, value prefixes, colours</span></li>
+  </ul>
+  <div class="box note" style="margin-top:16px"><span class="t">About this manual</span>
+    <p>Screenshots show the light theme. If your computer uses dark mode, the app switches to dark colours automatically. The layout and controls are the same.</p></div>
+</section>
+
+<!-- ===================== 1 GETTING STARTED ===================== -->
+<section class="chapter k-draw">
+  <div class="chapter-head"><h2><span class="num">1</span>Getting started</h2><p>The Virtual Bench runs in any modern web browser. There is nothing to install, and it works offline once opened.</p></div>
+  <h3>Opening the app</h3>
+  <ul>
+    <li><b>Online:</b> open the link you were given (for example a claude.ai artifact link or your GitHub Pages address).</li>
+    <li><b>Downloaded file:</b> double-click <code>EEE106-Virtual-Lab.html</code>. It opens in Chrome, Edge or Firefox.</li>
+    <li>A wide screen (laptop or desktop) gives the best experience. Tablets and phones work too; drag to pan and use the + / − buttons to zoom.</li>
+  </ul>
+  <h3>The screen at a glance</h3>
+  <figure><img src="img/overview.png" alt="Whole app"><figcaption>The Virtual Bench with the Experiment 2 circuit loaded.</figcaption></figure>
+  <table class="k-draw">
+    <tr><th style="width:28%">Area</th><th>What it does</th></tr>
+    <tr><td><b>Quick-start strip</b> (top)</td><td>Four coloured steps that remind you of the workflow. Press <b>Hide</b> to remove it.</td></tr>
+    <tr><td><b>Toolbar</b></td><td>The parts and tools you can place on the board, grouped by colour.</td></tr>
+    <tr><td><b>On the bench</b></td><td>Switches that put instruments on the bench or take them off.</td></tr>
+    <tr><td><b>Bench</b></td><td>The breadboard and the instruments' terminal posts. This is where you build.</td></tr>
+    <tr><td><b>Status line</b></td><td>The simulation mode and a hint for the current tool (blue).</td></tr>
+    <tr><td><b>Circuit check</b></td><td>Under the bench: wiring problems with a suggested fix, or a green tick when none are found (chapter 3).</td></tr>
+    <tr><td><b>Instrument panels</b></td><td>Oscilloscope, function generator, multimeter, meter readings and AC supplies.</td></tr>
+    <tr><td><b>Lab sheet</b> (right)</td><td>Experiment instructions, ready-made circuits and data tables.</td></tr>
+  </table>
+  <h3>Quick start in four steps</h3>
+  <figure><img src="img/quickstart.png" alt="Quick start strip"></figure>
+  <ol class="steps k-scope">
+    <li><span>In the lab sheet, pick <b>Expt 1</b>, <b>Expt 2</b>, <b>Expt 3</b> or <b>Expt 4</b>.</span></li>
+    <li><span>Press <b>Load circuit</b> on a setup card. The circuit is built and wired for you. Or press <b>Build it myself</b> for an empty board with the right instruments.</span></li>
+    <li><span>Change the generator frequency or amplitude, press <b>Auto set</b> on the oscilloscope, and read the scope and meters.</span></li>
+    <li><span>Type your readings into the data table. Use <b>Fill theory</b>, <b>Plot</b> and <b>Copy CSV</b> for your report.</span></li>
+  </ol>
+  <div class="box tip"><span class="t">Tip</span><p>Your circuit and your table entries are saved automatically in the browser. Close the page and come back later: everything is still there, on the same computer and browser.</p></div>
+</section>
+
+<!-- ===================== 2 BREADBOARD ===================== -->
+<section class="chapter k-part">
+  <div class="chapter-head"><h2><span class="num">2</span>The breadboard</h2><p>The board works like the solderless breadboards in the lab. Knowing which holes are connected is the key to building correctly.</p></div>
+  <h3>Which holes are connected</h3>
+  <div class="grid2">
+    <div class="card k-part"><b>Terminal strips</b>The board has 50 numbered columns. In each column, holes <b>a–e</b> (top half) are connected to each other, and holes <b>f–j</b> (bottom half) are connected to each other. The groove in the middle separates the two halves.</div>
+    <div class="card k-supply"><b>Power rails</b>Two long rails run along the top (<b>+</b> red line, <b>−</b> blue line) and two along the bottom. Every hole in one rail is connected across the full width of the board.</div>
+  </div>
+  <p>In the ready-made circuits the <b>top + rail</b> carries the source voltage (V<sub>in</sub>) and the <b>bottom − rail</b> is the circuit ground.</p>
+  <h3>See the connections: hover a hole</h3>
+  <p>Move the mouse over any hole. Every hole connected to it gets a teal outline, and the status line names the hole (for example <code>Hole c14</code>).</p>
+  <figure><img src="img/hover.png" alt="Hover highlight"><figcaption>Hovering hole c14 highlights all of column 14, top half (a14–e14).</figcaption></figure>
+  <div class="box warn"><span class="t">Common mistake</span><p>Placing both legs of a part in the <b>same column half</b> (for example b10 and d10) shorts it out, because those holes are already connected. Put the two legs in different columns, or across the middle groove.</p></div>
+  <h3>Moving around the bench</h3>
+  <table class="k-part">
+    <tr><th style="width:32%">Action</th><th>How</th></tr>
+    <tr><td>Pan (move the view)</td><td>With the Select tool, drag on an empty part of the bench.</td></tr>
+    <tr><td>Zoom</td><td>Mouse wheel or trackpad scroll, or the <b>+</b> and <b>−</b> buttons in the corner.</td></tr>
+    <tr><td>See everything</td><td>Press <b>Fit</b>.</td></tr>
+    <tr><td>Zoom on a phone or tablet</td><td>Pinch with two fingers. Drag with one finger to pan.</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 3 BUILDING ===================== -->
+<section class="chapter k-part">
+  <div class="chapter-head"><h2><span class="num">3</span>Building circuits</h2><p>Pick a tool from the toolbar, then click holes on the board.</p></div>
+  <figure><img src="img/toolbar.png" alt="Toolbar"><figcaption>The toolbar. Each colour group holds related tools.</figcaption></figure>
+  <table class="k-part">
+    <tr><th style="width:22%">Group</th><th style="width:30%">Tools</th><th>Notes</th></tr>
+    <tr><td><span class="sw" style="background:var(--draw)"></span>Draw</td><td>Select, Wire, Ground</td><td>Select moves and edits. Ground connects a hole to earth.</td></tr>
+    <tr><td><span class="sw" style="background:var(--part)"></span>Passive</td><td>Resistor, Capacitor, Inductor</td><td>Inductors have a winding resistance you can set.</td></tr>
+    <tr><td><span class="sw" style="background:var(--semi)"></span>Semiconductor</td><td>Diode, Bridge</td><td>Silicon diodes (about 0.7 V drop). The bridge has four pins: ~ + − ~.</td></tr>
+    <tr><td><span class="sw" style="background:var(--supply)"></span>Loads</td><td>Lamp, Switch</td><td>Lamps glow according to the power they take.</td></tr>
+    <tr><td><span class="sw" style="background:var(--meter)"></span>Meters</td><td>Ammeter, Voltmeter</td><td>Inline meters; the reading is printed next to them.</td></tr>
+  </table>
+  <h3>Placing a part</h3>
+  <ol class="steps k-part">
+    <li><span>Click the part's button (for example <b>Resistor</b>, or press <kbd>R</kbd>).</span></li>
+    <li><span>Click the hole for the first leg, then click the hole for the second leg. You can also press on the first hole and drag to the second.</span></li>
+    <li><span>The part appears and is selected, so you can type its value straight away.</span></li>
+  </ol>
+  <p><b>Ground</b> needs one click. <b>Bridge</b> needs one click: its four pins go into the clicked hole and the three holes to its right.</p>
+  <h3>Drawing a wire</h3>
+  <ol class="steps k-part">
+    <li><span>Pick <b>Wire</b> (<kbd>W</kbd>) and choose a colour from <b>Wire colour</b>. Colours are only for your eyes; they make no electrical difference.</span></li>
+    <li><span>Click the starting hole or terminal post.</span></li>
+    <li><span>Click empty spots to add bends. The wire finishes automatically when you click a hole, a terminal or another part's leg.</span></li>
+    <li><span>Press <kbd>Esc</kbd>, <kbd>Enter</kbd> or right-click to finish early.</span></li>
+  </ol>
+  <div class="box note"><span class="t">Good to know</span><p>A wire only connects at its two <b>ends</b>. A wire passing over a hole does not connect to it.</p></div>
+  <h3>Editing, moving and deleting</h3>
+  <figure><img src="img/props.png" alt="Properties panel"><figcaption>Selecting inductor L1 opens its properties panel (top right of the bench).</figcaption></figure>
+  <ul>
+    <li><b>Select</b> a part or wire by clicking it (Select tool). Its panel opens in the corner of the bench.</li>
+    <li><b>Change a value</b>: type in the box and press <kbd>Enter</kbd> or click elsewhere. Use SI prefixes: <code>4.7k</code>, <code>100n</code>, <code>2.6m</code>, <code>47u</code>, <code>1M</code>. Lower-case <code>m</code> is milli and upper-case <code>M</code> is mega.</li>
+    <li><b>Move</b> a whole part or wire: drag it.</li>
+    <li><b>Move one end</b>: drag the round handle on that end. On wires every bend has a handle too.</li>
+    <li><b>Recolour a wire</b>: select it, then click a colour swatch.</li>
+    <li><b>Toggle a switch</b>: click it once to select it, then click it again.</li>
+    <li><b>Delete</b>: press <kbd>Delete</kbd> or <kbd>Backspace</kbd>, or press <b>Delete</b> in the panel.</li>
+    <li><b>Undo</b>: <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>⌘</kbd>+<kbd>Z</kbd> on Mac), or the <b>Undo</b> button at the top.</li>
+  </ul>
+  <h3>The circuit check</h3>
+  <p>Every time the circuit changes, the bench checks it for common wiring mistakes. The results appear under the bench. Each finding says what is wrong and how to fix it, and the parts involved are circled in red on the board. Click a finding to select its part. When nothing is wrong you see a green <b>Circuit check: no problems found</b>.</p>
+  <figure><img src="img/diag_bench.png" alt="Parts circled by the circuit check"><figcaption>An ammeter placed across R1, and a resistor with both legs unconnected, are circled.</figcaption></figure>
+  <figure><img src="img/diag_list.png" alt="Circuit check list"><figcaption>The same problems in the circuit-check list, each with a suggested fix.</figcaption></figure>
+  <table class="k-supply">
+    <tr><th style="width:34%">Message about…</th><th>What it means</th></tr>
+    <tr><td>A leg or wire end "not connected to anything"</td><td>Nothing else is in that breadboard strip or on that terminal. Usually one column off.</td></tr>
+    <tr><td>A part "short-circuited"</td><td>Both legs are electrically the same point, e.g. both in one column half, or joined by a wire.</td></tr>
+    <tr><td>An ammeter "in parallel"</td><td>It sits across a part or a source. Ammeters go in series: break the circuit and bridge the gap with the meter.</td></tr>
+    <tr><td>A voltmeter "in series"</td><td>It shares a point with only one part. Voltmeters go across a part.</td></tr>
+    <tr><td>Scope "no connection to the scope ground"</td><td>The circuit is isolated (e.g. fed by the transformer) and the scope GND is not clipped onto it, so the reading means nothing.</td></tr>
+    <tr><td>"Earth loop"</td><td>Two earthed terminals (generator COM, scope GND, ground symbol, mains N) are on different points; the earth joins them and shorts what lies between (chapter 7).</td></tr>
+    <tr><td>"Short circuit: …"</td><td>A source is shorted, and the message names it. The scope shows NO SIGNAL until it is fixed.</td></tr>
+    <tr><td>Invalid value</td><td>R, L, C or a lamp rating is 0, negative or not a number.</td></tr>
+  </table>
+  <div class="box note"><span class="t">Floating circuits are allowed</span><p>A circuit that is not connected to earth, such as the transformer-fed rectifier, is not an error. You only get a warning if you measure it with the earthed oscilloscope without clipping the scope ground onto it. The multimeter floats, so it can measure anywhere.</p></div>
+  <h3>Putting instruments on the bench</h3>
+  <figure><img src="img/instbar.png" alt="On the bench switches"></figure>
+  <p>Each instrument has a coloured box with round <b>terminal posts</b> on the bench. Click its name in <b>On the bench</b> to show or hide it. Hidden instruments are disconnected from the circuit. Wire from a terminal post to a hole just like any other wire.</p>
+</section>
+
+<!-- ===================== 4 GENERATOR ===================== -->
+<section class="chapter k-gen">
+  <div class="chapter-head"><h2><span class="num">4</span>Function generator</h2><p>The signal source for Experiments 1, 2, 3 (Figs 3–4) and 4 (Fig 2). Terminals: <b>OUT</b> (red) and <b>COM ⏚</b> (black).</p></div>
+  <div class="grid2">
+    <figure style="margin-top:0"><img src="img/gen.png" alt="Generator panel"></figure>
+    <div>
+      <table class="k-gen">
+        <tr><th>Control</th><th>Use</th></tr>
+        <tr><td><b>Output on/off</b></td><td>Turns the output on or off. When off, OUT is open.</td></tr>
+        <tr><td><b>Waveform</b></td><td>Sine, Square or Triangle. All experiments use Sine.</td></tr>
+        <tr><td><b>Frequency</b></td><td>Type a number, choose Hz or kHz. <b>÷10</b> and <b>×10</b> jump a decade.</td></tr>
+        <tr><td><b>Amplitude</b></td><td>Peak-to-peak voltage (Vpp). 5 Vpp means a peak of 2.5 V.</td></tr>
+        <tr><td><b>DC offset</b></td><td>Adds a DC level. Keep at 0 for the experiments.</td></tr>
+        <tr><td><b>Output Z</b></td><td>0 Ω (ideal) or 50 Ω, like a real bench generator.</td></tr>
+        <tr><td><b>COM terminal</b></td><td>Earthed (normal) or Floating (isolated).</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box tip"><span class="t">Keep the input level constant</span><p>The handouts ask you to keep V<sub>in</sub> the same throughout a set of readings. With <b>Output Z = 0 Ω</b> the output stays exactly at the set amplitude. With <b>50 Ω</b> it drops under load, as a real generator does. Then re-adjust the amplitude while watching CH1.</p></div>
+  <div class="box warn"><span class="t">Earthed COM</span><p>Like a real bench generator, COM is connected to earth, and so is the oscilloscope ground clip. If the scope ground goes on a different point from COM, the two earths short whatever lies between them. The Expt 1 parallel circuit sets COM to <b>Floating</b> for exactly this reason. See chapter 7.</p></div>
+</section>
+
+<!-- ===================== 5 OSCILLOSCOPE ===================== -->
+<section class="chapter k-scope">
+  <div class="chapter-head"><h2><span class="num">5</span>Oscilloscope</h2><p>A two-channel scope with 1 MΩ inputs. Terminals: <b>CH1</b> (yellow), <b>CH2</b> (cyan) and <b>GND ⏚</b> (black, earthed). Each channel measures the voltage between its post and GND.</p></div>
+  <figure><img src="img/scope.png" alt="Oscilloscope"><figcaption>The oscilloscope in Dual mode: CH1 (yellow) is the source, CH2 (cyan) is the resistor voltage.</figcaption></figure>
+  <h3>Controls</h3>
+  <table class="k-scope">
+    <tr><th style="width:22%">Box</th><th style="width:28%">Control</th><th>What it does</th></tr>
+    <tr><td><span class="sw" style="background:#f2cf2e"></span>CH1 / <span class="sw" style="background:#43cdf0"></span>CH2</td><td>AC / DC / GND</td><td>Coupling. DC shows the full signal, AC removes the DC level, GND shows the zero line.</td></tr>
+    <tr><td></td><td>On / Off, INV</td><td>Show or hide the trace. INV (CH2) flips the trace upside down.</td></tr>
+    <tr><td></td><td>Volts/div ◀ ▶</td><td>Vertical scale: volts per large square.</td></tr>
+    <tr><td></td><td>Position</td><td>Moves the trace up or down. The arrow on the left marks the channel's 0 V line.</td></tr>
+    <tr><td><span class="sw" style="background:var(--part)"></span>Horizontal</td><td>CH1 · CH2 · Dual · Add · X-Y</td><td>Display mode. Add shows CH1 + CH2 (use with INV for a difference). X-Y plots CH2 against CH1.</td></tr>
+    <tr><td></td><td>Time/div, Position</td><td>Horizontal scale (time per large square) and left-right shift.</td></tr>
+    <tr><td><span class="sw" style="background:var(--gen)"></span>Trigger</td><td>Source, slope, level</td><td>Holds the picture still by starting each sweep where the chosen channel crosses the level. The arrow on the right marks the level.</td></tr>
+    <tr><td><span class="sw" style="background:var(--meter)"></span>Measure</td><td>Auto readouts, cursors</td><td>Turns the readouts under the screen on or off. Cursors: Time or Volts.</td></tr>
+    <tr><td>Top buttons</td><td>Auto set, Stop / Run</td><td>Auto set picks good scales and trigger. Stop freezes the screen.</td></tr>
+  </table>
+  <div class="box good"><span class="t">Fastest way to a clear picture</span><p>After changing the circuit or the generator frequency, press <b>Auto set</b>. It sets Volts/div so each trace fits, chooses a Time/div that shows two to three cycles, and sets the trigger.</p></div>
+  <h3>Reading the screen</h3>
+  <p>The bottom line of the screen shows the current settings, for example <code>CH1 1 V/div DC · CH2 200 mV/div · 500 µs/div · Trig CH1 ↑ 0 V</code>. Count squares and multiply: a peak 2.5 squares high at 1 V/div is 2.5 V.</p>
+  <h3>Automatic readouts</h3>
+  <p>Under the screen, each connected channel shows <b>Vpp</b>, <b>Vmax</b>, <b>Vrms</b>, <b>Vavg</b> and <b>f</b>. The Φ line shows the phase of CH2 relative to CH1 and says whether CH2 leads or lags.</p>
+  <div class="box note"><span class="t">Learning to measure by hand</span><p>Your instructor may want you to measure from the graticule and cursors, as in the real lab. Turn off <b>Auto readouts</b> and use the cursors instead. Use the readouts afterwards to check your answer.</p></div>
+  <h3>Measuring phase with the time cursors</h3>
+  <figure><img src="img/scope_cursors.png" alt="Time cursors"><figcaption>Time cursors on matching peaks of CH1 and CH2. The readout at the top right converts Δt to degrees.</figcaption></figure>
+  <ol class="steps k-scope">
+    <li><span>Use <b>Dual</b> mode with both traces centred (Position at 0).</span></li>
+    <li><span>In Measure, choose <b>Time</b>. Two dashed vertical lines appear.</span></li>
+    <li><span>Drag one line onto a peak (or rising zero crossing) of CH1, and the other onto the nearest matching point of CH2.</span></li>
+    <li><span>Read Δt. Phase = Δt × f × 360°. The screen shows this value as <code>Δt·f·360</code>.</span></li>
+    <li><span>If the CH2 peak comes <b>before</b> the CH1 peak, CH2 leads. If it comes after, CH2 lags.</span></li>
+  </ol>
+  <p><b>Volts</b> cursors work the same way with two horizontal lines. They give ΔV on the channel you choose.</p>
+  <h3>Measuring current with the scope</h3>
+  <p>The scope measures voltage only. The handouts measure current with a <b>1 Ω sense resistor</b>: the voltage across it in volts equals the current in amps. For example, 50 mV across 1 Ω means 50 mA.</p>
+  <div class="box warn"><span class="t">Where to put the ground clip</span><p>Both channels share one earthed GND. You can only measure voltages measured <b>from that ground point</b>. To measure across a part that is not connected to ground, either use the multimeter (it floats), or put CH1 and CH2 on its two ends and use <b>Add</b> with CH2 <b>INV</b>, which shows CH1 − CH2.</p></div>
+</section>
+
+<!-- ===================== 6 METERS ===================== -->
+<section class="chapter k-dmm">
+  <div class="chapter-head"><h2><span class="num">6</span>Multimeter and meters</h2><p>For rms voltages, currents and power.</p></div>
+  <h3>Multimeter</h3>
+  <div class="grid2">
+    <figure style="margin-top:0"><img src="img/dmm.png" alt="Multimeter panel"></figure>
+    <div>
+      <p>Terminals on the bench: <b>COM</b> (black) and <b>VΩ</b> (red). The multimeter is battery powered, so its leads <b>float</b>: you can put them across any part, unlike the scope.</p>
+      <ul>
+        <li><b>V~ AC (rms)</b>: true rms value of the AC part of the voltage. Use this for all sine-wave readings (V<sub>rms</sub> = V<sub>peak</sub>/√2 for a sine).</li>
+        <li><b>V⎓ DC</b>: the average value. Use this for the rectifier output in Experiment 4.</li>
+        <li><b>- - - -</b> on the display means a lead is not connected.</li>
+      </ul>
+    </div>
+  </div>
+  <figure><img src="img/dmm_bench.png" alt="Multimeter wired"><figcaption>Multimeter VΩ (red) on column 14 and COM (black) on column 18: it reads the capacitor voltage V<sub>C,rms</sub> in Expt 1, Fig 1.</figcaption></figure>
+  <div class="box tip"><span class="t">Measuring current with the multimeter</span><p>Measure the voltage across the 1 Ω resistor and use I = V / 1 Ω, exactly as the handout describes. Or place an <b>Ammeter</b> part in series with the branch.</p></div>
+  <h3 class="k-meter" style="--k:var(--meter)">Ammeter, voltmeter and wattmeters</h3>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li><b>Ammeter</b> (part): place it <b>in series</b>. Its panel has two modes: <b>RMS</b> (true RMS, including any DC part) and <b>DC avg</b> (average).</li>
+        <li><b>Voltmeter</b> (part): place it <b>across</b> two points. 10 MΩ input, same RMS / DC avg modes.</li>
+        <li><b>Wattmeters W1 and W2</b> (instrument): each has a current coil <b>±I → I</b> (in series with the line) and a voltage coil <b>±V → V</b> (across the load). The reading is real power P, the average of v × i.</li>
+        <li>All readings are collected in the purple <b>Meter readings</b> panel, together with lamp powers and the generator's output current.</li>
+      </ul>
+    </div>
+    <div>
+      <figure style="margin-top:0"><img src="img/meters.png" alt="Meter readings"><figcaption>The Meter readings panel (Expt 3 Fig 2).</figcaption></figure>
+      <figure class="half"><img src="img/meter_props.png" alt="Ammeter panel"><figcaption>An ammeter's panel: RMS or DC avg.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 7 SUPPLIES ===================== -->
+<section class="chapter k-supply">
+  <div class="chapter-head"><h2><span class="num">7</span>AC supplies and earthing</h2><p>50 Hz sources for Experiments 3 and 4.</p></div>
+  <div class="grid2">
+    <div>
+      <table class="k-supply">
+        <tr><th>Supply</th><th>Terminals</th><th>Setting</th></tr>
+        <tr><td><b>Transformer 230/12 V</b></td><td>S1, S2 (floating)</td><td>Secondary V rms (default 12 V)</td></tr>
+        <tr><td><b>1-phase mains</b></td><td>L, N (N earthed)</td><td>V rms (default 230 V)</td></tr>
+        <tr><td><b>3-phase supply</b></td><td>A, B, C, N (N earthed)</td><td>V rms per phase (default 230 V, line ≈ 398 V), sequence ABC</td></tr>
+      </table>
+    </div>
+    <figure style="margin-top:0"><img src="img/supply.png" alt="Supply panel"></figure>
+  </div>
+  <div class="box warn"><span class="t">Safety</span><p>Mains and three-phase voltages on a breadboard exist only in the simulation. Never connect mains to a breadboard in a real lab.</p></div>
+  <h3>What is earthed</h3>
+  <p>The bench copies a real lab, where several instruments share the building earth:</p>
+  <table class="k-supply">
+    <tr><th style="width:44%">Connected to earth</th><th>Floating (not earthed)</th></tr>
+    <tr><td>Function generator COM (unless set to Floating)<br>Oscilloscope GND clip<br>Mains N<br>3-phase N<br>Ground parts you place</td><td>Multimeter leads<br>Transformer secondary S1–S2<br>Generator COM when set to Floating</td></tr>
+  </table>
+  <div class="box note"><span class="t">Why this matters</span><p>Any two earthed points are joined through the earth. Example: in a bridge rectifier, if the scope GND is on the bridge − terminal and an earthed generator drives the bridge input, the earth connection shorts one diode. That is why Experiment 4 uses the isolated transformer. Try swapping in the generator to see the effect.</p></div>
+  <h3>Supply warnings in the circuit check</h3>
+  <ul>
+    <li><b>Short circuit</b>: a source is shorted, or two sources are in parallel, and the message names which. The scope shows NO SIGNAL until it is fixed.</li>
+    <li><b>Large current</b>: the generator, transformer or supply delivers more current than real equipment could (a fuse would blow). Readings are still shown.</li>
+  </ul>
+</section>
+
+<!-- ===================== 8 LAB SHEET ===================== -->
+<section class="chapter k-meter">
+  <div class="chapter-head"><h2><span class="num">8</span>The lab sheet</h2><p>The right-hand panel holds the instructions and the data tables for each experiment.</p></div>
+  <figure class="half"><img src="img/tabs.png" alt="Experiment tabs"><figcaption>Experiment tabs. Each experiment has its own colour.</figcaption></figure>
+  <h3>Setup cards</h3>
+  <div class="grid2">
+    <figure style="margin-top:0"><img src="img/guide_setup.png" alt="Setup card"></figure>
+    <div>
+      <p>Each figure from the handout has a setup card with numbered steps and two buttons:</p>
+      <ul>
+        <li><b>Load circuit</b> builds the whole circuit, wires the instruments, sets the generator and runs Auto set.</li>
+        <li><b>Build it myself</b> clears the board but puts the needed instruments on the bench with the right settings. Build the circuit from the handout figure yourself.</li>
+      </ul>
+      <p>Some cards have several Load buttons, for example Expt 1 Fig 3 (a), (b) and (c).</p>
+      <div class="box tip"><span class="t">Undo</span><p>Loading a circuit replaces the board. If you did it by mistake, press <b>Undo</b>.</p></div>
+    </div>
+  </div>
+  <h3>Key principles and pre-lab check</h3>
+  <p>Each experiment opens with two folding boxes. <b>Key principles</b> summarises the theory and equations you need. <b>Pre-lab check</b> has four short questions. Click an answer to see whether it is right and why. When all four are answered you get a score and a <b>Try again</b> button.</p>
+  <div class="grid2">
+    <figure style="margin-top:0"><img src="img/principles.png" alt="Key principles box"><figcaption>Key principles for Experiment 2.</figcaption></figure>
+    <figure style="margin-top:0"><img src="img/quiz.png" alt="Pre-lab check"><figcaption>Pre-lab check with one right and one wrong answer.</figcaption></figure>
+  </div>
+  <h3>Data tables</h3>
+  <figure><img src="img/table_plot.png" alt="Table with plot" style="max-height:190mm"><figcaption>Expt 4, Table 2 after Fill theory and Plot. The values at 1 kHz and 5 kHz are example entries; the teal % dev and Δ∠ cells are calculated from them.</figcaption></figure>
+  <table class="k-meter">
+    <tr><th style="width:22%">Feature</th><th>What it does</th></tr>
+    <tr><td>Typing</td><td>Click a cell and type. Entries are saved automatically.</td></tr>
+    <tr><td>Calculated cells</td><td>Teal, bold cells are worked out for you as you type: C(exp), L(exp), % deviation, current and power, S, P and pf, bandwidth and Q.</td></tr>
+    <tr><td><b>Fill theory</b></td><td>Fills the theoretical columns from the handout's component values (Expt 1 phase, Expt 2 f<sub>r</sub>, Q, f<sub>1</sub>, f<sub>2</sub> and bandwidth, Expt 3 pf, Expt 4 crossover and Tables 2–3).</td></tr>
+    <tr><td>Comparison columns</td><td>Where a table has theory, <b>% dev</b> (and <b>Δ∠</b> for phase) compare your reading with it automatically.</td></tr>
+    <tr><td><b>Plot</b></td><td>Draws the frequency response on a log axis. Solid lines with dots are measured; dashed lines are theory. Hover for values.</td></tr>
+    <tr><td><b>Copy CSV</b></td><td>Copies the table so you can paste it into Excel or Google Sheets.</td></tr>
+    <tr><td><b>Reset</b></td><td>Clears your entries. Click twice to confirm.</td></tr>
+    <tr><td><b>Export all results</b></td><td>Above the tables: every table of the experiment as one CSV file. Press <b>Download</b>, or <b>Copy</b> and paste into a spreadsheet.</td></tr>
+  </table>
+  <figure class="small"><img src="img/export_results.png" alt="Export all results"><figcaption>Export all results for Experiment 1.</figcaption></figure>
+  <h3>Two theory values in the Experiment 1 phase table</h3>
+  <figure><img src="img/table_e1phase.png" alt="Expt 1 phase table"><figcaption>The Expt 1 phase table after Fill theory. 83.1° is an example entry.</figcaption></figure>
+  <p>The table gives ϕ = ∠V<sub>in</sub> − ∠I two ways. <b>Handout formula</b> uses the ideal equations. <b>As built</b> also includes the inductor's 0.6 Ω winding resistance and the 1 Ω sense resistors in the circuit. Compare your measurement with the as-built value and use the difference between the two theories in your discussion. In the parallel circuit it is large (−89.8° against −67.6°), because the 1 Ω sense resistor is not small next to the capacitor's 3.4 Ω reactance. <b>Sign:</b> the scope's Φ readout shows ∠CH2 − ∠CH1, which with the current on CH2 is ∠I − ∠V<sub>in</sub>, the negative of ϕ. Each table states its convention.</p>
+</section>
+
+<!-- ===================== 9 EXPERIMENTS ===================== -->
+<section class="chapter k-semi">
+  <div class="chapter-head"><h2><span class="num">9</span>Doing the experiments</h2><p>A short walk-through of each experiment. Follow your handout for the full procedure and report questions.</p></div>
+
+  <div class="avoid">
+  <h3 style="--k:var(--part)">Experiment 1 · Reactance of L and C; series and parallel RLC</h3>
+  <table class="k-part">
+    <tr><th style="width:24%">Setup</th><th>What to do</th></tr>
+    <tr><td><b>Fig 1</b> Measure C</td><td>5 Vpp sine. Source → R1 (1 Ω) → C1 (47 µF) → ground. Wire the multimeter across C1 (columns 14–18) for V<sub>C,rms</sub>, then across R1 (columns 10–14) for V<sub>R,rms</sub> = I<sub>C,rms</sub>. Repeat at 0.5, 1, 1.5, 2 kHz. Table 1 calculates C(exp) and % deviation.</td></tr>
+    <tr><td><b>Fig 2</b> Measure L</td><td>Same with L1 (2.6 mH, 0.6 Ω winding) at 1, 1.5, 2, 4 kHz. Table 2 calculates L(exp).</td></tr>
+    <tr><td><b>Fig 3</b> Series RLC</td><td>At 1 kHz. Layouts (a), (b), (c) put C, L or R at the grounded end, so CH2 shows V<sub>C</sub>, V<sub>L</sub> or V<sub>R</sub> = I. Measure amplitudes and phases; check KVL with phasors.</td></tr>
+    <tr><td><b>Fig 4</b> Parallel RLC</td><td>Each branch has its own 1 Ω sense resistor. Move the end of the cyan CH2 wire to column 14 (i<sub>R</sub>), 24 (i<sub>C</sub>), 34 (i<sub>L</sub>) or 3 (i<sub>in</sub>; press INV). The generator is Floating here. Check KCL with phasors.</td></tr>
+  </table>
+  </div>
+  <div class="box note"><span class="t">Expt 1 component values</span><p>The handout does not fix L and C. The ready-made circuits use C = 47 µF (from the 47 µF–1 mF range) and L = 2.6 mH. Change them in the part panel to match your lab's components. Fill theory always uses these default values.</p></div>
+
+  <div class="avoid">
+  <h3 style="--k:var(--gen)">Experiment 2 · Series resonance</h3>
+  <p>C1 = 100 nF, L = 9.6 mH, R = 330 Ω, 4 Vpp. CH1 is V<sub>s</sub>, CH2 is V<sub>R</sub>.</p>
+  <ol class="steps k-gen">
+    <li><span>Step the generator through the frequencies in Table 1. At each one, record the V<sub>R</sub> amplitude and the phase between V<sub>s</sub> and V<sub>R</sub>.</span></li>
+    <li><span>Resonance is where the phase is 0° and V<sub>R</sub> is largest. The theoretical value f<sub>r</sub> = 1/(2π√LC) is about 5.1 kHz, so take small steps around it.</span></li>
+    <li><span>At resonance, measure V<sub>L</sub> and V<sub>C</sub> with the floating multimeter (Table 2).</span></li>
+    <li><span>Press <b>Plot</b> for |V<sub>R</sub>/V<sub>s</sub>| against frequency. Read f<sub>1</sub> and f<sub>2</sub> where the curve is 0.707 of its peak. Enter them in the Resonance summary to get BW and Q; Fill theory adds the theoretical f<sub>1</sub>, f<sub>2</sub> and bandwidth for comparison.</span></li>
+  </ol>
+  </div>
+
+  <div class="avoid">
+  <h3 style="--k:var(--meter)">Experiment 3 · Power and power-factor correction</h3>
+  <figure><img src="img/threephase.png" alt="Three-phase circuit"><figcaption>Fig 2: star-connected lamps with two wattmeters. Here phase A has a 300 W lamp (unbalanced), so the neutral ammeter A4 shows current.</figcaption></figure>
+  </div>
+  <table class="k-meter">
+    <tr><th style="width:24%">Setup</th><th>What to do</th></tr>
+    <tr><td><b>Fig 1</b> Single phase</td><td>Mains → wattmeter W1 → ammeter A1 → three 100 W lamps with switches. Turn on 1, 2, then 3 lamps (click a switch to select, click again to toggle). Record V, I and W; S and pf are calculated.</td></tr>
+    <tr><td><b>Fig 2</b> Three phase</td><td>W1 in line A, W2 in line C, voltage coils to line B. Change each lamp's <b>Rated power</b> to 100, 200, 300 W. Use the multimeter across two lines for the line voltage. For the report question on unbalanced loads, give the phases different powers and compare W1 + W2 with the lamp powers, with switch S1 (neutral) closed and open.</td></tr>
+    <tr><td><b>Fig 3</b> Lagging pf</td><td>5 Vpp, 50 Hz. R2 = 20 Ω + L1 = 20 mH, R1 = 1 Ω senses the current. Measure the phase between V<sub>in</sub> (CH1) and I (CH2) with the time cursors.</td></tr>
+    <tr><td><b>Fig 4</b> Unity pf</td><td>C1 = 47 µF added across the R–L branch. Repeat; the phase should be close to 0°. Use Fill theory in the pf table to compare.</td></tr>
+  </table>
+
+  <div class="avoid">
+  <h3 style="--k:var(--semi)">Experiment 4 · L and C frequency response; LC low-pass filter</h3>
+  <table class="k-semi">
+    <tr><th style="width:24%">Setup</th><th>What to do</th></tr>
+    <tr><td><b>Fig 2</b> Crossover</td><td>2 Vpp. C → R1 gives V<sub>1</sub> (high-pass); L → R2 gives V<sub>2</sub> (low-pass). CH2 starts on V<sub>1</sub> (column 14); move it to column 30 for V<sub>2</sub>. Record |V| in Vpp and phase at each frequency, pressing Auto set after each change. Then Fill theory and Plot.</td></tr>
+    <tr><td><b>Fig 3</b> Unfiltered</td><td>230/12 V transformer → bridge → 100 Ω. CH1 is across the load (DC coupling). Note the peak, the 100 Hz ripple and the multimeter DC reading.</td></tr>
+    <tr><td><b>Fig 4</b> Filtered</td><td>L = 2.6 mH in series, C = 220 µF across the load. Compare the ripple with Fig 3. Switch CH1 to AC coupling and a smaller Volts/div to see the ripple clearly.</td></tr>
+  </table>
+  </div>
+  <figure><img src="img/rect_bench.png" alt="Rectifier with LC filter"><figcaption>Fig 4: transformer, bridge rectifier BR1, L1, C1 and the 100 Ω load. CH1 (yellow wire) measures the load voltage.</figcaption></figure>
+  <figure><img src="img/rect_scope.png" alt="Filtered output"><figcaption>The filtered output: a DC level with a small 100 Hz ripple.</figcaption></figure>
+</section>
+
+<!-- ===================== 10 SAVING ===================== -->
+<section class="chapter k-draw">
+  <div class="chapter-head"><h2><span class="num">10</span>Saving, sharing and GitHub</h2><p>Keep your work and share the lab with others.</p></div>
+  <h3>Automatic saving</h3>
+  <p>The circuit, instrument settings and table entries are saved in your browser as you work. They stay on that computer and browser only. Private or incognito windows forget them when closed.</p>
+  <h3>Export and import a circuit</h3>
+  <ol class="steps k-draw">
+    <li><span>Press <b>Export circuit</b>, then <b>Download</b> to save <code>eee106-circuit.json</code>.</span></li>
+    <li><span>If the download is blocked (some embedded viewers do this), press <b>Copy</b> and paste the text into a new file named, for example, <code>my-circuit.json</code>.</span></li>
+    <li><span>To load it later, on any computer, press <b>Import circuit</b> and choose the file.</span></li>
+  </ol>
+  <h3>Saving table data</h3>
+  <p>Use <b>Export all results</b> above the tables to download every table of the experiment as one CSV file, or <b>Copy CSV</b> on a single table. Both open in Excel or Google Sheets. Quiz answers are also saved in the browser.</p>
+  <h3>Online version and source code</h3>
+  <table class="k-draw">
+    <tr><td style="width:30%"><b>Live lab</b></td><td><code>https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/</code></td></tr>
+    <tr><td><b>Source code</b></td><td><code>https://github.com/prionta2018-collab/BUET_EEE_106_Hardware_Simulator</code></td></tr>
+    <tr><td><b>Test results</b></td><td><code>TESTING.md</code> in the repository: how the simulator was checked, and its limits.</td></tr>
+    <tr><td><b>Version history</b></td><td><code>CHANGELOG.md</code> in the repository.</td></tr>
+  </table>
+  <p>To run your own copy on GitHub Pages: fork or copy the repository, then Settings → Pages → Source: <b>Deploy from a branch</b>, Branch <b>main</b>, folder <b>/ (root)</b> → Save.</p>
+  <div class="box tip"><span class="t">Sharing the file directly</span><p><code>EEE106-Virtual-Lab.html</code> is a complete app in one file. You can also share it by email, Google Drive or a USB stick. Each person's work is saved in their own browser.</p></div>
+</section>
+
+<!-- ===================== 11 TROUBLESHOOTING ===================== -->
+<section class="chapter k-supply">
+  <div class="chapter-head"><h2><span class="num">11</span>Troubleshooting and FAQ</h2><p>When something does not look right.</p></div>
+  <table class="k-supply">
+    <tr><th style="width:36%">Problem</th><th>What to check</th></tr>
+    <tr><td>Anything looks wrong</td><td>Read the <b>circuit check</b> under the bench first. It catches most wiring mistakes and says how to fix them.</td></tr>
+    <tr><td>The scope shows a flat line</td><td>Is the probe wire connected (readouts say "probe not connected")? Is the channel On, and coupling not GND? Is the generator output on? Press <b>Auto set</b>.</td></tr>
+    <tr><td>The trace is off the screen or clipped</td><td>Increase Volts/div, set Position to 0, or press Auto set.</td></tr>
+    <tr><td>The picture drifts or says "not triggered"</td><td>Set the trigger source to a connected channel and move the level inside the signal (or press Auto set).</td></tr>
+    <tr><td>"Short circuit" warning</td><td>A source's two terminals are joined: look for a part in one column half, a wire between rails, or an earthed point creating a loop (chapter 7).</td></tr>
+    <tr><td>A reading is zero</td><td>Two legs may be in the same strip, or the part is not connected at one end. Hover each leg's hole to see what it connects to.</td></tr>
+    <tr><td>Multimeter shows "- - - -"</td><td>Both COM and VΩ must be wired to the circuit.</td></tr>
+    <tr><td>Phase reads about 180° off</td><td>Check whether CH2 INV is on, or whether the sense resistor is measured "upside down" (e.g. the source-current resistor in Expt 1 Fig 4).</td></tr>
+    <tr><td>L(exp) differs from 2.6 mH at low frequency</td><td>That is the winding resistance (0.6 Ω). Explain it in your report, or set it to 0 to compare.</td></tr>
+    <tr><td>I loaded a circuit and lost mine</td><td>Press <b>Undo</b> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>).</td></tr>
+    <tr><td>My saved work is gone</td><td>Work is saved per browser. Private windows, a different browser, or clearing browsing data remove it. Use Export circuit and Copy CSV to keep copies.</td></tr>
+  </table>
+  <h3>Frequently asked questions</h3>
+  <h4>How accurate is the simulation?</h4>
+  <p>For circuits of R, L and C with sine sources, the app solves the exact AC steady state, the same phasor maths as your theory. Circuits with diodes, or square and triangle waves, use a time-step (transient) simulation that runs until the waveform repeats exactly. The status line shows which one is running.</p>
+  <p>The engine was checked against circuit theory and independent calculations in 170 automated tests (see <code>TESTING.md</code> in the repository). Those tests show the program solves its models correctly. They are not a comparison with real laboratory measurements, so treat the simulator as a guide to the real lab, not a replacement.</p>
+  <h4>Why do my results match the theory almost perfectly?</h4>
+  <p>Simulated parts are ideal apart from what you set (inductor winding resistance, generator output impedance). Real lab results differ because of tolerances, meter loading and noise. Discuss these differences in your report.</p>
+  <h4>Is the lamp resistance constant?</h4>
+  <p>Yes. A lamp is modelled at its hot resistance, R = V²/P (for 100 W at 230 V that is 529 Ω).</p>
+</section>
+
+<!-- ===================== 12 QUICK REFERENCE ===================== -->
+<section class="chapter k-draw">
+  <div class="chapter-head"><h2><span class="num">12</span>Quick reference</h2><p>Keep this page next to you while working.</p></div>
+  <div class="grid2">
+    <div>
+      <h3>Keyboard shortcuts</h3>
+      <table class="k-draw">
+        <tr><th>Key</th><th>Action</th></tr>
+        <tr><td><kbd>S</kbd></td><td>Select tool</td></tr>
+        <tr><td><kbd>W</kbd></td><td>Wire</td></tr>
+        <tr><td><kbd>R</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>D</kbd></td><td>Resistor, Capacitor, Inductor, Diode</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Finish wire / cancel / back to Select</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Finish the wire being drawn</td></tr>
+        <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Delete the selected item</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+        <tr><td>Right-click</td><td>Finish wire / cancel placing</td></tr>
+      </table>
+      <h3>Value prefixes</h3>
+      <table class="k-draw">
+        <tr><th>Type</th><th>Means</th><th>Example</th></tr>
+        <tr><td><code>M</code></td><td>× 10⁶ (mega)</td><td><code>1M</code> = 1 MΩ</td></tr>
+        <tr><td><code>k</code></td><td>× 10³ (kilo)</td><td><code>4.7k</code> = 4700 Ω</td></tr>
+        <tr><td><code>m</code></td><td>× 10⁻³ (milli)</td><td><code>2.6m</code> = 2.6 mH</td></tr>
+        <tr><td><code>u</code> or <code>µ</code></td><td>× 10⁻⁶ (micro)</td><td><code>47u</code> = 47 µF</td></tr>
+        <tr><td><code>n</code></td><td>× 10⁻⁹ (nano)</td><td><code>100n</code> = 100 nF</td></tr>
+        <tr><td><code>p</code></td><td>× 10⁻¹² (pico)</td><td><code>22p</code> = 22 pF</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Colour guide</h3>
+      <table class="k-draw">
+        <tr><th>Colour</th><th>Means</th></tr>
+        <tr><td><span class="sw" style="background:var(--gen)"></span>Orange</td><td>Function generator · Expt 2</td></tr>
+        <tr><td><span class="sw" style="background:var(--scope)"></span>Teal</td><td>Oscilloscope</td></tr>
+        <tr><td><span class="sw" style="background:var(--dmm)"></span>Yellow</td><td>Multimeter · help box</td></tr>
+        <tr><td><span class="sw" style="background:var(--meter)"></span>Purple</td><td>Meters, wattmeters · Expt 3</td></tr>
+        <tr><td><span class="sw" style="background:var(--supply)"></span>Red / pink</td><td>AC supplies, lamps, switches · warnings</td></tr>
+        <tr><td><span class="sw" style="background:var(--part)"></span>Blue</td><td>R, L, C · Expt 1 · hints</td></tr>
+        <tr><td><span class="sw" style="background:var(--semi)"></span>Green</td><td>Diodes, bridge · Expt 4</td></tr>
+        <tr><td><span class="sw" style="background:#f2cf2e"></span>Yellow trace</td><td>Scope CH1</td></tr>
+        <tr><td><span class="sw" style="background:#43cdf0"></span>Cyan trace</td><td>Scope CH2</td></tr>
+      </table>
+      <h3>Useful formulas</h3>
+      <table class="k-draw">
+        <tr><td>X<sub>C</sub> = 1 / (2πfC)</td><td>X<sub>L</sub> = 2πfL</td></tr>
+        <tr><td>V<sub>rms</sub> = V<sub>p</sub> / √2</td><td>V<sub>p</sub> = Vpp / 2</td></tr>
+        <tr><td>φ = Δt × f × 360°</td><td>f<sub>r</sub> = 1 / (2π√LC)</td></tr>
+        <tr><td>S = V<sub>rms</sub> I<sub>rms</sub></td><td>pf = P / S</td></tr>
+        <tr><td>3-φ: S = √3 V<sub>L</sub> I<sub>L</sub></td><td>P = P<sub>1</sub> + P<sub>2</sub></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

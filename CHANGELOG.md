@@ -4,7 +4,14 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [1.1.0] — unreleased
+## [Unreleased]
+
+### Added
+- **User manual** for version 1.1: `docs/EEE106-Virtual-Bench-User-Manual.pdf` (29 pages, A4), with
+  its editable source in `docs/manual/`. It covers the bench, every instrument, the circuit check,
+  the lab sheet (principles, pre-lab check, comparison columns, export) and all four experiments.
+
+## [1.1.0] — 2026-12-02
 
 A review focused on scientific reliability. All four experiments and their ready-made circuits
 are unchanged in wiring and component values. See [TESTING.md](TESTING.md) for the test results.
