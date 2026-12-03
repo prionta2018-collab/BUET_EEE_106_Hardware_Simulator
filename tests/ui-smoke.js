@@ -117,6 +117,71 @@ const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail }
   await page.mouse.click(sx, sy); await page.waitForTimeout(80); await page.mouse.click(sx, sy); await page.waitForTimeout(150);
   check('a switch toggles with select-then-click', await page.evaluate((id) => S.parts.find((p) => p.id === id).v.on === true, sw.id));
 
+  // ends and legs only go in holes, on terminal posts or on other legs (never in the groove or off the board)
+  {
+    await page.click('[data-gtab="e2"]'); await page.click('#guide [data-preset="e2"]'); await page.waitForTimeout(150);
+    await page.evaluate(() => { document.querySelector('.benchcard').scrollIntoView(); select(null); });
+    await page.waitForTimeout(150);
+    const ok = (q) => page.evaluate((q) => isConnectable(q), q);
+    const count = () => page.evaluate(() => S.parts.length);
+    const at = async (x, y) => { const [sx, sy] = await scr({ x, y }); return [sx, sy]; };
+    // resistor: first leg clicked in the centre groove (y = 11), second leg in the groove further along
+    await page.click('[data-tool="R"]');
+    let n0 = await count();
+    await page.mouse.click(...(await at(40, 11.05))); await page.mouse.click(...(await at(44, 10.95)));
+    const r = await page.evaluate(() => S.parts[S.parts.length - 1]);
+    check('a resistor clicked in the centre groove snaps its legs into holes', (await count()) === n0 + 1 && r.t === 'R' && (await ok(r.a)) && (await ok(r.b)) && r.a.y !== 11 && r.b.y !== 11, JSON.stringify([r.a, r.b]));
+    // resistor clicked far from the board (empty mat)
+    n0 = await count();
+    await page.mouse.click(...(await at(40, 27))); await page.mouse.click(...(await at(44, 27)));
+    check('a resistor cannot be placed in empty space off the board', (await count()) === n0 && await page.evaluate(() => !PEND));
+    await page.keyboard.press('Escape');
+    // wire: start in empty space is refused; start in the groove snaps; a bend off the board is allowed; ends on a hole
+    await page.click('[data-tool="W"]');
+    n0 = await count();
+    await page.mouse.click(...(await at(30, 27)));
+    check('a wire cannot start in empty space', await page.evaluate(() => !PEND));
+    await page.mouse.click(...(await at(50, 11))); // groove: snaps to a hole
+    await page.mouse.click(...(await at(64, 14))); // off board: a bend
+    await page.mouse.click(...(await at(55, 18))); // a rail hole: ends the wire
+    const wv = await page.evaluate(() => S.parts[S.parts.length - 1]);
+    check('a wire starts in a hole, can bend off the board, and ends in a hole', (await count()) === n0 + 1 && wv.t === 'W' && (await ok(wv.pts[0])) && (await ok(wv.pts[wv.pts.length - 1])) && wv.pts.length === 3, JSON.stringify(wv.pts));
+    // wire ended with Esc on an off-board bend: the loose end is dropped
+    n0 = await count();
+    await page.mouse.click(...(await at(52, 7))); await page.mouse.click(...(await at(52, 26))); await page.mouse.click(...(await at(57, 26)));
+    await page.keyboard.press('Escape');
+    check('ending a wire with Esc on a bend drops the loose end (or cancels the wire)', (await count()) === n0 || (await page.evaluate(() => { const w = S.parts[S.parts.length - 1]; return isConnectable(w.pts[w.pts.length - 1]); })));
+    await page.keyboard.press('Escape');
+    // dragging a leg: into the groove snaps to a hole; into empty space it stays where it was
+    await page.click('[data-tool="select"]');
+    const rid = r.id;
+    await page.evaluate((id) => select(id), rid); await page.waitForTimeout(80);
+    const before = r.b;
+    await page.mouse.move(...(await at(before.x, before.y))); await page.mouse.down(); await page.mouse.move(...(await at(46, 11)), { steps: 4 }); await page.mouse.up();
+    const b1 = await page.evaluate((id) => S.parts.find((p) => p.id === id).b, rid);
+    check('a leg dragged into the groove snaps into a hole', await ok(b1) && b1.y !== 11, JSON.stringify(b1));
+    await page.mouse.move(...(await at(b1.x, b1.y))); await page.mouse.down(); await page.mouse.move(...(await at(46, 27)), { steps: 4 }); await page.mouse.up();
+    const b2 = await page.evaluate((id) => S.parts.find((p) => p.id === id).b, rid);
+    // the pointer passes the bottom rail on its way, so the leg stops at the last allowed hole it crossed
+    check('a leg dragged into empty space stops at the last allowed hole', (await ok(b2)) && b2.y <= 19, JSON.stringify(b2));
+    // dragging the whole resistor downwards past the board: it stops at the last position that fits
+    const mid = await page.evaluate((id) => { const p = S.parts.find((q) => q.id === id); return { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 }; }, rid);
+    await page.mouse.move(...(await at(mid.x, mid.y))); await page.mouse.down(); await page.mouse.move(...(await at(mid.x, mid.y + 15)), { steps: 8 }); await page.mouse.up();
+    const pm = await page.evaluate((id) => S.parts.find((q) => q.id === id), rid);
+    check('a part dragged off the board stays on allowed holes', (await ok(pm.a)) && (await ok(pm.b)), JSON.stringify([pm.a, pm.b]));
+    // ground and bridge
+    await page.click('[data-tool="GND"]'); n0 = await count();
+    await page.mouse.click(...(await at(30, 27)));
+    check('a ground symbol cannot be placed in empty space', (await count()) === n0);
+    await page.mouse.click(...(await at(30, 11)));
+    const gp = await page.evaluate(() => S.parts[S.parts.length - 1]);
+    check('a ground symbol clicked in the groove snaps into a hole', gp.t === 'GND' && (await ok(gp.a)) && gp.a.y !== 11);
+    await page.click('[data-tool="BR"]'); n0 = await count();
+    await page.mouse.click(...(await at(59, 13)));
+    check('a bridge that would stick out past the board edge is refused', (await count()) === n0);
+    await page.click('[data-tool="select"]');
+  }
+
   // touch screen (narrower bench, larger touch targets): the diagonal part is still easy to pick
   {
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1000 }, hasTouch: true, isMobile: true });

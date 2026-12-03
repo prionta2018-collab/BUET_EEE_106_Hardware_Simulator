@@ -1427,12 +1427,33 @@ function renderOverlay(){
 /* =================== bench interaction =================== */
 function toWorld(e){ const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const m=svg.getScreenCTM().inverse(); const r=pt.matrixTransform(m); return {x:r.x,y:r.y}; }
 function toGrid(w){ return {x:Math.round(w.x/P),y:Math.round(w.y/P)}; }
-function isConnectable(g){
+/* Where a wire end or a part leg may go: a breadboard hole, a terminal post of an instrument that is
+   on the bench, or the leg / wire end of another part. `exclude` is the part being edited. */
+function isConnectable(g,exclude){
   if(boardKey(g.x,g.y)) return true;
   for(const [id,ins] of Object.entries(INST)) if(S.inst[id]) for(const t of ins.terms) if(t.x===g.x&&t.y===g.y) return true;
-  for(const p of S.parts) for(const q of pins(p)) if(q.x===g.x&&q.y===g.y) return true;
+  for(const p of S.parts) if(p.id!==exclude) for(const q of pins(p)) if(q.x===g.x&&q.y===g.y) return true;
   return false;
 }
+/* nearest allowed point to world point w (snaps out of the centre groove and the rail gaps);
+   null when the pointer is not near any hole, terminal or leg */
+function snapEnd(w,exclude){
+  const fx=w.x/P, fy=w.y/P, rx=Math.round(fx), ry=Math.round(fy); let best=null, bd=Infinity;
+  for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ const g={x:rx+dx,y:ry+dy};
+    if(!isConnectable(g,exclude)) continue; const d=Math.hypot(g.x-fx,g.y-fy); if(d<bd){bd=d;best=g;} }
+  return bd<=1.05?best:null;
+}
+const bridgeFits=(a,exclude)=>[0,1,2,3].every(i=>!!boardKey(a.x+i,a.y))&&!S.parts.some(p=>p.id!==exclude&&p.t==='BR'&&p.a.y===a.y&&Math.abs(p.a.x-a.x)<4);
+/* the part's pins (ends) after moving it by (dx,dy) all land on allowed points */
+function moveFits(orig,dx,dy){
+  const moved=JSON.parse(JSON.stringify(orig));
+  if(moved.t==='W') moved.pts=moved.pts.map(q=>({x:q.x+dx,y:q.y+dy})); else { moved.a={x:moved.a.x+dx,y:moved.a.y+dy}; if(moved.b) moved.b={x:moved.b.x+dx,y:moved.b.y+dy}; }
+  if(moved.t==='BR') return bridgeFits(moved.a,orig.id);
+  return pins(moved).every(q=>isConnectable(q,orig.id));
+}
+let FLASH='', flashT=null;
+function flash(msg){ FLASH=msg; renderStatus(); clearTimeout(flashT); flashT=setTimeout(()=>{FLASH='';renderStatus();},3000); }
+const NEED_END='Wire ends and part legs go in a hole, on a terminal post or on another part’s leg.';
 let DRAG=null;
 const TWO_PIN=['R','C','L','D','LAMP','SW','AM','VM'];
 /* two-finger pinch zoom (touch screens) */
@@ -1461,16 +1482,21 @@ svg.addEventListener('pointerdown',e=>{
     DRAG={type:'pan',cx:e.clientX,cy:e.clientY,v:{...VIEW}}; return;
   }
   if(TOOL==='W'){
-    if(!PEND){ PEND={pts:[g],fresh:true}; }
+    if(!PEND){ const st=snapEnd(w); if(!st){ flash('Start a wire in a hole, on a terminal post or on a part’s leg.'); return; } PEND={pts:[st],fresh:true}; }
     else { const last=PEND.pts[PEND.pts.length-1];
-      if(last.x===g.x&&last.y===g.y){ finishWire(); return; }
-      PEND.pts.push(g); if(isConnectable(g)) finishWire(); }
+      if(last.x===g.x&&last.y===g.y){ endWire(); return; }
+      if(isConnectable(g)){ PEND.pts.push(g); finishWire(); }       // on a hole, terminal or leg: the wire ends here
+      else PEND.pts.push(g); }                                       // anywhere else: a bend
     renderOverlay(); return;
   }
-  if(TOOL==='GND'||TOOL==='BR'){ pushHist(); const p=mkPart(TOOL,g); S.parts.push(p); select(p.id,false); invalidate(); return; }
+  if(TOOL==='GND'){ const at=snapEnd(w); if(!at){ flash('Put the ground symbol in a hole or on a terminal post.'); return; }
+    pushHist(); const p=mkPart('GND',at); S.parts.push(p); select(p.id,false); invalidate(); return; }
+  if(TOOL==='BR'){ const at=[g,snapEnd(w)].find(a=>a&&bridgeFits(a)); if(!at){ flash('The bridge needs four free breadboard holes in a row: click the hole for its left pin.'); return; }
+    pushHist(); const p=mkPart('BR',at); S.parts.push(p); select(p.id,false); invalidate(); return; }
   if(TWO_PIN.includes(TOOL)){
-    if(!PEND){ PEND={a:g,fresh:true}; }
-    else if(PEND.a.x!==g.x||PEND.a.y!==g.y){ placeTwo(PEND.a,g); }
+    const at=snapEnd(w); if(!at){ flash(NEED_END); return; }
+    if(!PEND){ PEND={a:at,fresh:true}; }
+    else if(PEND.a.x!==at.x||PEND.a.y!==at.y){ placeTwo(PEND.a,at); }
     renderOverlay();
   }
 });
@@ -1485,13 +1511,28 @@ svg.addEventListener('pointermove',e=>{
   if(DRAG){
     if(DRAG.type==='pan'){ const r=svg.getBoundingClientRect(); const sc=VIEW.w/r.width; VIEW.x=DRAG.v.x-(e.clientX-DRAG.cx)*sc; VIEW.y=DRAG.v.y-(e.clientY-DRAG.cy)*sc; setView(); return; }
     const p=S.parts.find(q=>q.id===DRAG.id); if(!p) return;
-    if(DRAG.type==='move'){ const dx=g.x-DRAG.start.x, dy=g.y-DRAG.start.y; if(dx||dy) DRAG.moved=true;
+    if(DRAG.type==='move'){ const dx=g.x-DRAG.start.x, dy=g.y-DRAG.start.y;
+      if(!moveFits(DRAG.orig,dx,dy)){ svg.style.cursor='not-allowed'; return; }   // stays at the last position that fits
+      svg.style.cursor='grabbing'; if(dx||dy) DRAG.moved=true;
       if(p.t==='W') p.pts=DRAG.orig.pts.map(q=>({x:q.x+dx,y:q.y+dy})); else { p.a={x:DRAG.orig.a.x+dx,y:DRAG.orig.a.y+dy}; if(p.b) p.b={x:DRAG.orig.b.x+dx,y:DRAG.orig.b.y+dy}; }
       renderParts(); return; }
-    if(DRAG.type==='pin'){ DRAG.moved=true; if(p.t==='W') p.pts[DRAG.i]={x:g.x,y:g.y}; else if(DRAG.i===0) p.a={x:g.x,y:g.y}; else p.b={x:g.x,y:g.y}; renderParts(); return; }
+    if(DRAG.type==='pin'){
+      const isEnd=p.t!=='W'||DRAG.i===0||DRAG.i===p.pts.length-1;
+      const to=isEnd?snapEnd(w,p.id):g;                                  // wire bends may go anywhere
+      if(!to){ svg.style.cursor='not-allowed'; return; }
+      const other=p.t==='W'?null:(DRAG.i===0?p.b:p.a);
+      if(other&&other.x===to.x&&other.y===to.y){ svg.style.cursor='not-allowed'; return; }  // both legs in one hole
+      svg.style.cursor='grabbing'; DRAG.moved=true;
+      if(p.t==='W') p.pts[DRAG.i]={x:to.x,y:to.y}; else if(DRAG.i===0) p.a={x:to.x,y:to.y}; else p.b={x:to.x,y:to.y}; renderParts(); return; }
   }
-  let changed=!HOVER||HOVER.x!==g.x||HOVER.y!==g.y;
-  HOVER=g; GHOST=PEND?g:null;
+  let hv=g;
+  if(TOOL!=='select'){
+    const bend=TOOL==='W'&&PEND&&!isConnectable(g);                  // mid-wire: a bend can go anywhere
+    const at=bend?g:(TOOL==='BR'?[g,snapEnd(w)].find(a=>a&&bridgeFits(a)):snapEnd(w));
+    svg.style.cursor=at?'crosshair':'not-allowed'; if(at) hv=at;
+  }
+  let changed=!HOVER||HOVER.x!==hv.x||HOVER.y!==hv.y;
+  HOVER=hv; GHOST=PEND?hv:null;
   const onHandle=!!e.target.closest('[data-h]');
   if(TOOL==='select'){ const hp=onHandle?null:pickTarget(e.target,w);
     if(hp!==HOVERPART){ HOVERPART=hp; changed=true; }
@@ -1503,7 +1544,7 @@ svg.addEventListener('pointerup',e=>{
   PTRS.delete(e.pointerId);
   if(PINCH){ if(PTRS.size<2) PINCH=null; return; }
   const g=toGrid(toWorld(e));
-  if(DRAG){ const d=DRAG; DRAG=null;
+  if(DRAG){ const d=DRAG; DRAG=null; if(d.type!=='pan') svg.style.cursor='';
     if(d.type==='move'){ const p=S.parts.find(q=>q.id===d.id);
       if(d.moved){ HIST.push(d.snap); invalidate(); }
       else if(p&&p.t==='SW'&&d.was){ pushHist(); p.v.on=!p.v.on; renderProps(); invalidate(); } }
@@ -1511,19 +1552,27 @@ svg.addEventListener('pointerup',e=>{
     return; }
   if(PEND&&PEND.fresh){
     PEND.fresh=false;
-    if(TOOL==='W'){ const a=PEND.pts[0]; if(a.x!==g.x||a.y!==g.y){ PEND.pts.push(g); finishWire(); } }
-    else if(TWO_PIN.includes(TOOL)&&(PEND.a.x!==g.x||PEND.a.y!==g.y)) placeTwo(PEND.a,g);
+    const at=snapEnd(toWorld(e));
+    if(TOOL==='W'){ const a=PEND.pts[0]; if(at&&(a.x!==at.x||a.y!==at.y)){ PEND.pts.push(at); finishWire(); } }
+    else if(TWO_PIN.includes(TOOL)&&at&&(PEND.a.x!==at.x||PEND.a.y!==at.y)) placeTwo(PEND.a,at);
     renderOverlay();
   }
 });
 svg.addEventListener('pointerleave',()=>{HOVER=null;HOVERPART=null;svg.style.cursor='';renderOverlay();});
-svg.addEventListener('contextmenu',e=>{e.preventDefault(); if(PEND){ if(TOOL==='W'&&PEND.pts.length>=2) finishWire(); else {PEND=null;GHOST=null;renderOverlay();} }});
+svg.addEventListener('contextmenu',e=>{e.preventDefault(); if(PEND){ if(TOOL==='W'&&PEND.pts.length>=2) endWire(); else {PEND=null;GHOST=null;renderOverlay();} }});
 svg.addEventListener('wheel',e=>{ e.preventDefault(); const w=toWorld(e); const f=Math.exp(e.deltaY*0.0012); zoomAt(w,f); },{passive:false});
 function zoomAt(w,f){ const nw=clamp(VIEW.w*f,200,VW*2.5); const k=nw/VIEW.w; VIEW={x:w.x-(w.x-VIEW.x)*k,y:w.y-(w.y-VIEW.y)*k,w:nw,h:VIEW.h*k}; setView(); }
 $('#zIn').onclick=()=>zoomAt({x:VIEW.x+VIEW.w/2,y:VIEW.y+VIEW.h/2},0.8);
 $('#zOut').onclick=()=>zoomAt({x:VIEW.x+VIEW.w/2,y:VIEW.y+VIEW.h/2},1.25);
 $('#zFit').onclick=fitView;
 function placeTwo(a,b){ pushHist(); const p=mkPart(TOOL,a,b,TOOL==='C'?{C:1e-6}:null); S.parts.push(p); PEND=null; GHOST=null; select(p.id,false); invalidate(); }
+/* end the wire being drawn: trailing bends that are not on a hole, terminal or leg are dropped */
+function endWire(){
+  if(!PEND) return;
+  while(PEND.pts.length>1&&!isConnectable(PEND.pts[PEND.pts.length-1])) PEND.pts.pop();
+  if(PEND.pts.length<2){ flash('Wire cancelled: '+NEED_END.charAt(0).toLowerCase()+NEED_END.slice(1)); PEND=null; GHOST=null; renderOverlay(); return; }
+  finishWire();
+}
 function finishWire(){
   if(PEND&&PEND.pts.length>=2){ pushHist(); const w=mkWire(PEND.pts); S.parts.push(w); invalidate(); }
   PEND=null; GHOST=null; renderOverlay();
@@ -1533,8 +1582,8 @@ function delSel(){ if(SEL==null) return; pushHist(); S.parts=S.parts.filter(p=>p
 document.addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea,select')) return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
-  if(e.key==='Escape'){ if(PEND){ if(TOOL==='W'&&PEND.pts.length>=2) finishWire(); else {PEND=null;GHOST=null;renderOverlay();} } else setTool('select'); return; }
-  if(e.key==='Enter'&&PEND&&TOOL==='W'){ finishWire(); return; }
+  if(e.key==='Escape'){ if(PEND){ if(TOOL==='W'&&PEND.pts.length>=2) endWire(); else {PEND=null;GHOST=null;renderOverlay();} } else setTool('select'); return; }
+  if(e.key==='Enter'&&PEND&&TOOL==='W'){ endWire(); return; }
   if(e.key==='Delete'||e.key==='Backspace'){ if(SEL!=null){ e.preventDefault(); delSel(); } return; }
   const map={s:'select',w:'W',r:'R',c:'C',l:'L',d:'D'}; const t=map[e.key.toLowerCase()]; if(t&&!e.ctrlKey&&!e.metaKey&&!e.altKey) setTool(t);
 });
@@ -1606,10 +1655,11 @@ function renderStatus(){
   let s='';
   s+=`<span class="mode">${SIM.tran?'Transient simulation':'AC steady-state (phasor)'}</span>`;
   if(SIM.err) s+=`<span class="warnmsg">${SIM.err}</span>`;
+  if(FLASH) s+=`<span class="warnmsg" role="status">${FLASH}</span>`;
   if(HOVER){ const hn=holeName(HOVER.x,HOVER.y); let info=hn?`Hole ${hn}`:'';
     for(const [id,ins] of Object.entries(INST)) if(S.inst[id]) for(const t of ins.terms) if(t.x===HOVER.x&&t.y===HOVER.y) info=`${INST_NAMES[id]} · ${t.l||t.k}`;
     if(info) s+=`<span>${info}</span>`; }
-  const tips={select:'Drag parts to move. Drag empty space to pan, scroll to zoom.',W:'Click a hole to start a wire. Click empty spots to add bends; it finishes on a hole, terminal or pin. Esc or right-click finishes.',
+  const tips={select:'Drag parts to move. Drag empty space to pan, scroll to zoom.',W:'Start in a hole or on a terminal. Click outside the holes to add bends; the wire ends when you click a hole, terminal or leg. Esc or right-click ends it at its last hole.',
     GND:'Click a hole to earth it.',BR:'Click a hole: the four pins go into that hole and the three to its right.'};
   s+=`<span class="hint">${tips[TOOL]||'Click the first hole, then the second (or drag between them).'}</span>`;
   $('#status').innerHTML=s;
