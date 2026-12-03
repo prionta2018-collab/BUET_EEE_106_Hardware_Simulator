@@ -177,6 +177,7 @@ a{color:var(--accent)}
 #bench{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 #bench.tool-place{cursor:crosshair}
 #bench .pt,#bench .wr{cursor:pointer}
+#gOver *{pointer-events:none} #gOver .hd{pointer-events:auto}
 #bench .hd{cursor:grab}
 .zoom{position:absolute;left:10px;bottom:10px;display:flex;gap:4px}
 .zoom button{border:1px solid var(--line-strong);background:var(--panel);border-radius:8px;min-width:32px;height:30px;font-size:0.8125rem;font-weight:700}
@@ -411,7 +412,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
 <script id="engine">
 'use strict';
 /* ENGINE: pure model and maths. No DOM access in this block (tested headlessly by tests/run-tests.js). */
-const APP_VERSION='1.2.0';
+const APP_VERSION='1.2.1';
 /* =================== utilities =================== */
 const SIP={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,'':1,k:1e3,K:1e3,M:1e6,G:1e9};
 function parseSI(s){
@@ -1236,6 +1237,39 @@ function runSim(){
 }
 /* =================== bench rendering =================== */
 const svg=$('#bench'), gStatic=$('#gStatic'), gParts=$('#gParts'), gOver=$('#gOver');
+/* Selecting parts: clickable strips are a fixed width on screen, and a click that lands just beside
+   a part still selects the nearest one (PICK_PX). Touch screens get more room. */
+const TOUCH=window.matchMedia&&matchMedia('(pointer: coarse)').matches;
+const HIT_PX=TOUCH?30:22, PICK_PX=TOUCH?18:12;
+let HOVERPART=null;
+function segDist(px,py,ax,ay,bx,by){ const dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy; let t=L?((px-ax)*dx+(py-ay)*dy)/L:0; t=Math.max(0,Math.min(1,t)); return Math.hypot(px-ax-t*dx,py-ay-t*dy); }
+/* nearest part within PICK_PX screen pixels of world point w (null if none) */
+function pickAt(w,partsOnly=false){
+  const r=svg.getBoundingClientRect(); if(!r.width) return null;
+  const tol=PICK_PX*VIEW.w/r.width, x=w.x/P, y=w.y/P, t=tol/P;
+  let best=null, bd=Infinity;
+  for(const p of S.parts){
+    if(partsOnly&&p.t==='W') continue;
+    let d=Infinity;
+    if(p.t==='W') for(let i=1;i<p.pts.length;i++) d=Math.min(d,segDist(x,y,p.pts[i-1].x,p.pts[i-1].y,p.pts[i].x,p.pts[i].y));
+    else if(p.t==='GND') d=Math.hypot(x-p.a.x,y-(p.a.y+0.6));
+    else if(p.t==='BR') d=segDist(x,y,p.a.x,p.a.y,p.a.x+3,p.a.y)-0.45;
+    else d=segDist(x,y,p.a.x,p.a.y,p.b.x,p.b.y)-(p.t==='LAMP'||p.t==='AM'||p.t==='VM'?0.6:0.25);   // bodies are wider than leads
+    if(p.t!=='W') d-=0.05;   // a part wins a tie with a wire lying on top of it
+    if(d<bd){ bd=d; best=p.id; }
+  }
+  return bd<=t?best:null;
+}
+/* what a click at world point w (on DOM element el) should select. Parts beat wires: a wire lying
+   across a short part would otherwise hide it, and a wire can be picked anywhere else along its length. */
+function pickTarget(el,w){
+  const t=el.closest&&el.closest('[data-id]'), tid=t?+t.dataset.id:null;
+  const tp=tid!=null?S.parts.find(q=>q.id===tid):null;
+  if(tp&&tp.t!=='W') return tid;
+  const part=pickAt(w,true);
+  if(part!=null) return part;
+  return tid!=null?tid:pickAt(w);
+}
 function setView(){ svg.setAttribute('viewBox',`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`); }
 function fitView(){
   const r=svg.getBoundingClientRect(); const ar=r.width/Math.max(1,r.height);
@@ -1316,7 +1350,7 @@ function partSVG(p){
   if(p.t==='W'){
     const d=p.pts.map(q=>`${q.x*P},${q.y*P}`).join(' ');
     const e0=p.pts[0], e1=p.pts[p.pts.length-1];
-    return `<g class="wr" data-id="${p.id}"><polyline points="${d}" fill="none" stroke="transparent" stroke-width="14" stroke-linejoin="round"/>`+
+    return `<g class="wr" data-id="${p.id}"><polyline points="${d}" fill="none" stroke="transparent" stroke-width="${HIT_PX}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`+
       `<polyline points="${d}" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="6.6" stroke-linejoin="round" stroke-linecap="round"/>`+
       `<polyline points="${d}" fill="none" stroke="${p.col}" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>`+
       `<circle cx="${e0.x*P}" cy="${e0.y*P}" r="3" fill="#b8bcbf"/><circle cx="${e1.x*P}" cy="${e1.y*P}" r="3" fill="#b8bcbf"/>`+
@@ -1339,7 +1373,7 @@ function partSVG(p){
   const big=(p.t==='LAMP'||p.t==='AM'||p.t==='VM')?22:15;
   const lx=mx+nx*big, ly=my+ny*big+(Math.abs(ny)>0.5?0:4);
   const anchor=Math.abs(nx)>0.5?(nx<0?'end':'start'):'middle';
-  let s=`<g class="pt" data-id="${p.id}"><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="transparent" stroke-width="16"/>`;
+  let s=`<g class="pt" data-id="${p.id}"><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="transparent" stroke-width="${HIT_PX}" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;
   s+=`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${sel?'var(--accent)':'#9ea5a8'}" stroke-width="${sel?2.6:2}"/>`;
   s+=`<circle cx="${A.x}" cy="${A.y}" r="2.8" fill="#b8bcbf"/><circle cx="${B.x}" cy="${B.y}" r="2.8" fill="#b8bcbf"/>`;
   s+=`<g transform="translate(${mx} ${my}) rotate(${ang})">${bodySVG(p,len)}</g>`;
@@ -1356,7 +1390,14 @@ function renderParts(){
 let HOVER=null, PEND=null, GHOST=null;
 function renderOverlay(){
   let s='';
-  if(HOVER&&SIM.net){
+  // soft halo on the part under the pointer, so it is clear what a click will select
+  const hp=HOVERPART!=null&&HOVERPART!==SEL?S.parts.find(p=>p.id===HOVERPART):null;
+  if(hp){ const halo='fill="none" stroke="var(--accent)" stroke-opacity=".32" stroke-width="12" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"';
+    if(hp.t==='W') s+=`<polyline points="${hp.pts.map(q=>q.x*P+','+q.y*P).join(' ')}" ${halo}/>`;
+    else if(hp.t==='GND') s+=`<circle cx="${hp.a.x*P}" cy="${hp.a.y*P+12}" r="16" ${halo.replace('stroke-width="12"','stroke-width="6"')}/>`;
+    else if(hp.t==='BR') s+=`<rect x="${hp.a.x*P-11}" y="${hp.a.y*P-12}" width="${3*P+22}" height="24" rx="4" ${halo.replace('stroke-width="12"','stroke-width="6"')}/>`;
+    else s+=`<line x1="${hp.a.x*P}" y1="${hp.a.y*P}" x2="${hp.b.x*P}" y2="${hp.b.y*P}" ${halo}/>`; }
+  if(HOVER&&SIM.net&&!hp){
     const net=SIM.net, k=K(HOVER), bk=boardKey(HOVER.x,HOVER.y);
     if(net.uf.p.has(k)||bk){
       const root=net.uf.p.has(k)?net.uf.f(k):(net.uf.p.has(bk)?net.uf.f(bk):null);
@@ -1413,8 +1454,8 @@ svg.addEventListener('pointerdown',e=>{
   if(e.button===1||TOOL==='select'){
     const hd=e.target.closest('[data-h]');
     if(hd&&e.button===0){ const [id,i]=hd.dataset.h.split(':').map(Number); pushHist(); DRAG={type:'pin',id,i,moved:false}; return; }
-    const t=e.target.closest('[data-id]');
-    if(t&&e.button===0){ const id=+t.dataset.id; const was=SEL===id; select(id); const p=S.parts.find(q=>q.id===id);
+    const pid=pickTarget(e.target,w);
+    if(pid!=null&&e.button===0){ const id=pid; const was=SEL===id; select(id); const p=S.parts.find(q=>q.id===id);
       DRAG={type:'move',id,start:g,orig:JSON.parse(JSON.stringify(p)),moved:false,was,snap:snapshot()}; return; }
     if(e.button===0) select(null);
     DRAG={type:'pan',cx:e.clientX,cy:e.clientY,v:{...VIEW}}; return;
@@ -1449,8 +1490,13 @@ svg.addEventListener('pointermove',e=>{
       renderParts(); return; }
     if(DRAG.type==='pin'){ DRAG.moved=true; if(p.t==='W') p.pts[DRAG.i]={x:g.x,y:g.y}; else if(DRAG.i===0) p.a={x:g.x,y:g.y}; else p.b={x:g.x,y:g.y}; renderParts(); return; }
   }
-  const changed=!HOVER||HOVER.x!==g.x||HOVER.y!==g.y;
+  let changed=!HOVER||HOVER.x!==g.x||HOVER.y!==g.y;
   HOVER=g; GHOST=PEND?g:null;
+  const onHandle=!!e.target.closest('[data-h]');
+  if(TOOL==='select'){ const hp=onHandle?null:pickTarget(e.target,w);
+    if(hp!==HOVERPART){ HOVERPART=hp; changed=true; }
+    svg.style.cursor=onHandle?'grab':(hp!=null?'pointer':''); }
+  else if(HOVERPART!=null){ HOVERPART=null; changed=true; svg.style.cursor=''; }
   if(changed){ renderOverlay(); renderStatus(); }
 });
 svg.addEventListener('pointerup',e=>{
@@ -1470,7 +1516,7 @@ svg.addEventListener('pointerup',e=>{
     renderOverlay();
   }
 });
-svg.addEventListener('pointerleave',()=>{HOVER=null;renderOverlay();});
+svg.addEventListener('pointerleave',()=>{HOVER=null;HOVERPART=null;svg.style.cursor='';renderOverlay();});
 svg.addEventListener('contextmenu',e=>{e.preventDefault(); if(PEND){ if(TOOL==='W'&&PEND.pts.length>=2) finishWire(); else {PEND=null;GHOST=null;renderOverlay();} }});
 svg.addEventListener('wheel',e=>{ e.preventDefault(); const w=toWorld(e); const f=Math.exp(e.deltaY*0.0012); zoomAt(w,f); },{passive:false});
 function zoomAt(w,f){ const nw=clamp(VIEW.w*f,200,VW*2.5); const k=nw/VIEW.w; VIEW={x:w.x-(w.x-VIEW.x)*k,y:w.y-(w.y-VIEW.y)*k,w:nw,h:VIEW.h*k}; setView(); }
