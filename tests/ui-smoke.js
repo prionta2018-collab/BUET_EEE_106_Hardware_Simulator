@@ -4,7 +4,7 @@
 //   npm install --no-save playwright && npx playwright install chromium   (once)
 //   node tests/ui-smoke.js
 //
-// Opens EEE106-Virtual-Lab.html, clicks through every ready-made circuit in all four
+// Opens index.html (the app), clicks through every ready-made circuit in all four
 // experiments, and exercises the main controls. Fails on any console error or uncaught exception.
 'use strict';
 const path = require('path');
@@ -20,7 +20,7 @@ const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail }
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g(oogleapis|static)/.test(m.text())) errors.push('console: ' + m.text()); });
-  await page.goto('file://' + path.join(__dirname, '..', 'EEE106-Virtual-Lab.html'));
+  await page.goto('file://' + path.join(__dirname, '..', 'index.html'));
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForTimeout(800);
@@ -30,7 +30,7 @@ const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail }
   // every ready-made circuit, through the real buttons
   for (const tab of ['e1', 'e2', 'e3', 'e4']) {
     await page.click(`[data-gtab="${tab}"]`);
-    const ids = await page.$$eval('[data-preset]', (b) => b.map((x) => x.dataset.preset));
+    const ids = await page.$$eval('#guide [data-preset]', (b) => b.map((x) => x.dataset.preset));
     for (const id of ids) {
       await page.click(`[data-preset="${id}"]`);
       await page.waitForTimeout(150);

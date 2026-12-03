@@ -4,17 +4,32 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] — unreleased
+
+### Changed
+- **New look, matching the companion site Research Trail:** a navy sidebar with the four experiments
+  (with pre-lab progress), the user manual, circuit export and import, and Text size and Theme
+  controls; a hero card with Load buttons for each figure; Fraunces headings, Atkinson Hyperlegible
+  text and Research Trail's colour palette, in light and dark. On phones and tablets the sidebar
+  becomes a slide-in menu with experiment pills in a top bar.
+- **The lab is now `index.html`.** The site address opens it directly. `EEE106-Virtual-Lab.html`
+  only forwards old links and bookmarks, invisibly.
+- The bench toolbar, scope controls and instrument headers adapt to the width of their column.
+- The lab sheet sits beside the bench on screens 1520 px and wider, and below the instruments
+  otherwise (with a **Lab sheet ↓** button), so the breadboard and oscilloscope get more room.
+- The user manual, README screenshots and documentation are updated for the new layout.
 
 ### Added
-- **User manual** for version 1.1: `docs/EEE106-Virtual-Bench-User-Manual.pdf` (29 pages, A4), with
+- **User manual** for version 1.1: `docs/EEE106-Virtual-Bench-User-Manual.pdf` (27 pages, A4), with
   its editable source in `docs/manual/`. It covers the bench, every instrument, the circuit check,
   the lab sheet (principles, pre-lab check, comparison columns, export) and all four experiments.
-- **User manual button** in the lab's header (and a link in "How the bench works"), so the manual
+- **User manual button** in the lab (and a link in "How the bench works"), so the manual
   can be opened from the lab itself.
 - **Browser tab icon** (an oscilloscope screen), as SVG with PNG versions for Safari and phone home screens.
 
 ### Fixed
+- A page saying "Opening the virtual lab…" flashed on screen before the lab appeared.
+- The saved theme and text size are applied before the first paint, so the page does not flicker.
 - `CITATION.cff`: author indentation, which made the file invalid YAML.
 - The page title is now in the document head.
 
@@ -64,7 +79,7 @@ are unchanged in wiring and component values. See [TESTING.md](TESTING.md) for t
 
 ### Changed
 - The script is split into an `engine` block (models and maths, no DOM access) and a `ui` block,
-  still in the single file `EEE106-Virtual-Lab.html`.
+  still in the single file `EEE106-Virtual-Lab.html` (renamed to `index.html` in the next version).
 - The ammeter and voltmeter mode button reads **RMS** instead of AC, because it measures true RMS
   including any DC component (unlike the multimeter's AC-coupled V~ range).
 

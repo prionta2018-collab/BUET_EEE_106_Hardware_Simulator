@@ -93,7 +93,7 @@ td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
       <path d="M0 60 C25 40, 50 40, 75 75 S115 130, 150 110 S190 40, 225 60 S265 130, 300 110 S340 40, 375 60 S415 130, 450 110 S490 40, 525 60 S565 130, 600 110" fill="none" stroke="#43cdf0" stroke-width="3" transform="translate(0,-10)"/>
     </svg>
   </div>
-  <div class="meta"><span>Covers Experiments 1–4 · Software version 1.1</span><span>December 2026</span></div>
+  <div class="meta"><span>Covers Experiments 1–4 · Software version 1.2</span><span>December 2026</span></div>
 </div>
 
 <!-- ===================== CONTENTS ===================== -->
@@ -123,27 +123,30 @@ td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
   <h3>Opening the app</h3>
   <ul>
     <li><b>Online:</b> open the link you were given (for example a claude.ai artifact link or your GitHub Pages address).</li>
-    <li><b>Downloaded file:</b> double-click <code>EEE106-Virtual-Lab.html</code>. It opens in Chrome, Edge or Firefox.</li>
-    <li>A wide screen (laptop or desktop) gives the best experience. Tablets and phones work too; drag to pan and use the + / − buttons to zoom.</li>
+    <li><b>Downloaded file:</b> save <code>index.html</code> from the GitHub repository and double-click it. It opens in Chrome, Edge or Firefox.</li>
+    <li>A wide screen (laptop or desktop) gives the best experience. Tablets and phones work too: the experiments are pills at the top, the rest of the sidebar opens with the ☰ button, and you pinch to zoom the bench.</li>
   </ul>
   <h3>The screen at a glance</h3>
   <figure><img src="img/overview.png" alt="Whole app"><figcaption>The Virtual Bench with the Experiment 2 circuit loaded.</figcaption></figure>
   <table class="k-draw">
     <tr><th style="width:28%">Area</th><th>What it does</th></tr>
-    <tr><td><b>Quick-start strip</b> (top)</td><td>Four coloured steps that remind you of the workflow. Press <b>Hide</b> to remove it.</td></tr>
+    <tr><td><b>Sidebar</b> (left)</td><td>The four experiments, with your pre-lab progress; the user manual; circuit export and import; text size and theme. On phones it opens with ☰.</td></tr>
+    <tr><td><b>Experiment header</b> (top)</td><td>The experiment's title, a <b>Load</b> button for each figure, and four tips. Press <b>Hide</b> to remove the tips.</td></tr>
     <tr><td><b>Toolbar</b></td><td>The parts and tools you can place on the board, grouped by colour.</td></tr>
     <tr><td><b>On the bench</b></td><td>Switches that put instruments on the bench or take them off.</td></tr>
     <tr><td><b>Bench</b></td><td>The breadboard and the instruments' terminal posts. This is where you build.</td></tr>
     <tr><td><b>Status line</b></td><td>The simulation mode and a hint for the current tool (blue).</td></tr>
     <tr><td><b>Circuit check</b></td><td>Under the bench: wiring problems with a suggested fix, or a green tick when none are found (chapter 3).</td></tr>
     <tr><td><b>Instrument panels</b></td><td>Oscilloscope, function generator, multimeter, meter readings and AC supplies.</td></tr>
-    <tr><td><b>Lab sheet</b> (right)</td><td>Experiment instructions, ready-made circuits and data tables.</td></tr>
+    <tr><td><b>Lab sheet</b></td><td>Experiment instructions, ready-made circuits and data tables. It sits beside the bench on very wide screens (1520 px or more) and below the instruments otherwise; <b>Lab sheet ↓</b> jumps to it.</td></tr>
   </table>
+  <h3>Display settings</h3>
+  <p>At the bottom of the sidebar, <b>Text size</b> offers three sizes and <b>Theme</b> offers Auto (follows your device), Light and Dark. On a phone, use the <b>Aa</b> and ◐ buttons in the top bar. Your choice is remembered on that device.</p>
   <h3>Quick start in four steps</h3>
   <figure><img src="img/quickstart.png" alt="Quick start strip"></figure>
   <ol class="steps k-scope">
-    <li><span>In the lab sheet, pick <b>Expt 1</b>, <b>Expt 2</b>, <b>Expt 3</b> or <b>Expt 4</b>.</span></li>
-    <li><span>Press <b>Load circuit</b> on a setup card. The circuit is built and wired for you. Or press <b>Build it myself</b> for an empty board with the right instruments.</span></li>
+    <li><span>In the sidebar, pick an experiment: Reactance &amp; RLC, Series resonance, Power &amp; power factor, or Filters &amp; rectifier.</span></li>
+    <li><span>Press a <b>Load</b> button at the top of the page, or <b>Load circuit</b> on a setup card in the lab sheet. The circuit is built and wired for you. Or press <b>Build it myself</b> for an empty board with the right instruments.</span></li>
     <li><span>Change the generator frequency or amplitude, press <b>Auto set</b> on the oscilloscope, and read the scope and meters.</span></li>
     <li><span>Type your readings into the data table. Use <b>Fill theory</b>, <b>Plot</b> and <b>Copy CSV</b> for your report.</span></li>
   </ol>
@@ -210,7 +213,7 @@ td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
     <li><b>Recolour a wire</b>: select it, then click a colour swatch.</li>
     <li><b>Toggle a switch</b>: click it once to select it, then click it again.</li>
     <li><b>Delete</b>: press <kbd>Delete</kbd> or <kbd>Backspace</kbd>, or press <b>Delete</b> in the panel.</li>
-    <li><b>Undo</b>: <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>⌘</kbd>+<kbd>Z</kbd> on Mac), or the <b>Undo</b> button at the top.</li>
+    <li><b>Undo</b>: <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>⌘</kbd>+<kbd>Z</kbd> on Mac), or the <b>Undo</b> button above the breadboard.</li>
   </ul>
   <h3>The circuit check</h3>
   <p>Every time the circuit changes, the bench checks it for common wiring mistakes. The results appear under the bench. Each finding says what is wrong and how to fix it, and the parts involved are circled in red on the board. Click a finding to select its part. When nothing is wrong you see a green <b>Circuit check: no problems found</b>.</p>
@@ -358,8 +361,8 @@ td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
 
 <!-- ===================== 8 LAB SHEET ===================== -->
 <section class="chapter k-meter">
-  <div class="chapter-head"><h2><span class="num">8</span>The lab sheet</h2><p>The right-hand panel holds the instructions and the data tables for each experiment.</p></div>
-  <figure class="half"><img src="img/tabs.png" alt="Experiment tabs"><figcaption>Experiment tabs. Each experiment has its own colour.</figcaption></figure>
+  <div class="chapter-head"><h2><span class="num">8</span>The lab sheet</h2><p>The lab sheet holds the instructions and the data tables for the experiment chosen in the sidebar. On very wide screens it sits beside the bench; otherwise it is below the instruments, and the <b>Lab sheet ↓</b> button above the breadboard jumps to it.</p></div>
+  <figure class="small"><img src="img/nav.png" alt="Experiments in the sidebar"><figcaption>Choose the experiment in the sidebar. The number on the right counts the pre-lab questions you have answered.</figcaption></figure>
   <h3>Setup cards</h3>
   <div class="grid2">
     <figure style="margin-top:0"><img src="img/guide_setup.png" alt="Setup card"></figure>
@@ -457,7 +460,7 @@ td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
   <p>The circuit, instrument settings and table entries are saved in your browser as you work. They stay on that computer and browser only. Private or incognito windows forget them when closed.</p>
   <h3>Export and import a circuit</h3>
   <ol class="steps k-draw">
-    <li><span>Press <b>Export circuit</b>, then <b>Download</b> to save <code>eee106-circuit.json</code>.</span></li>
+    <li><span>Press <b>Export circuit</b> in the sidebar, then <b>Download</b> to save <code>eee106-circuit.json</code>.</span></li>
     <li><span>If the download is blocked (some embedded viewers do this), press <b>Copy</b> and paste the text into a new file named, for example, <code>my-circuit.json</code>.</span></li>
     <li><span>To load it later, on any computer, press <b>Import circuit</b> and choose the file.</span></li>
   </ol>
@@ -471,7 +474,7 @@ td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
     <tr><td><b>Version history</b></td><td><code>CHANGELOG.md</code> in the repository.</td></tr>
   </table>
   <p>To run your own copy on GitHub Pages: fork or copy the repository, then Settings → Pages → Source: <b>Deploy from a branch</b>, Branch <b>main</b>, folder <b>/ (root)</b> → Save.</p>
-  <div class="box tip"><span class="t">Sharing the file directly</span><p><code>EEE106-Virtual-Lab.html</code> is a complete app in one file. You can also share it by email, Google Drive or a USB stick. Each person's work is saved in their own browser.</p></div>
+  <div class="box tip"><span class="t">Sharing the file directly</span><p><code>index.html</code> is a complete app in one file. You can also share it by email, Google Drive or a USB stick. Each person's work is saved in their own browser.</p></div>
 </section>
 
 <!-- ===================== 11 TROUBLESHOOTING ===================== -->
