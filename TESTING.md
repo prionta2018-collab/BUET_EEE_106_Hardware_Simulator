@@ -19,7 +19,7 @@ node tests/run-tests.js --verbose  # also prints every value and its error
 ```
 
 Needs Node.js 16 or later and nothing else. The test runner loads the `<script id="engine">`
-block from `EEE106-Virtual-Lab.html` into an isolated Node `vm` context, so it tests exactly
+block from `index.html` (the app) into an isolated Node `vm` context, so it tests exactly
 the code the browser runs.
 
 The optional browser test exercises the user interface (every ready-made circuit through its

@@ -15,7 +15,7 @@ authors:
     given-names: "Prionta"
 repository-code: "https://github.com/prionta2018-collab/BUET_EEE_106_Hardware_Simulator"
 url: "https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/"
-version: "1.1.0"
+version: "1.2.0"
 keywords:
   - electrical engineering education
   - virtual laboratory

@@ -6,10 +6,10 @@ with a function generator, a 2-channel oscilloscope, a multimeter and wattmeters
 
 **Live demo:** <https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/>
 
-**User manual (PDF):** [docs/EEE106-Virtual-Bench-User-Manual.pdf](docs/EEE106-Virtual-Bench-User-Manual.pdf), a 29-page illustrated guide for students.
+**User manual (PDF):** [docs/EEE106-Virtual-Bench-User-Manual.pdf](docs/EEE106-Virtual-Bench-User-Manual.pdf), a 27-page illustrated guide for students.
 
-**Try it offline:** open `EEE106-Virtual-Lab.html` in any browser. It's a single file with nothing to install.
-`index.html` only forwards to it, so the GitHub Pages address opens the lab directly.
+**Try it offline:** download `index.html` and open it in any browser. It's a single file with nothing to install.
+(`EEE106-Virtual-Lab.html` is kept only so that old links still work; it forwards to `index.html`.)
 
 ![The Virtual Bench with the Experiment 2 circuit loaded](docs/screenshots/overview.png)
 
@@ -64,9 +64,9 @@ L–C crossover, then observe a bridge rectifier's output with and without an LC
 
 ## How to use it
 
-1. **Pick an experiment** with the Expt 1–4 tabs in the lab sheet on the right.
-2. **Load the circuit** with *Load circuit*, or press *Build it myself* to start from an empty
-   board with the right instruments on the bench.
+1. **Pick an experiment** in the sidebar (on a phone: the *Expt 1–4* pills at the top, or the ☰ menu).
+2. **Load the circuit** with the *Load* button at the top of the page, or *Load circuit* in the lab sheet.
+   *Build it myself* starts from an empty board with the right instruments on the bench.
 3. **Build or change circuits.** Choose a part in the toolbar, click the first hole, then the second.
    Select a part to change its value (SI prefixes work: `4.7k`, `100n`, `2.6m`, `47u`). Wires: click a
    hole, click empty spots for bends, finish on a hole or terminal post. `Ctrl+Z` undoes.
@@ -75,6 +75,8 @@ L–C crossover, then observe a bridge rectifier's output with and without an LC
 5. **Check the circuit.** Any problem in your wiring appears under the bench with a suggested fix.
 6. **Record.** Type readings into the tables. *Fill theory*, *Plot*, *Copy CSV* and *Export all results*
    prepare the data for your report.
+7. **Adjust the display.** *Text size* and *Theme* (Auto, Light, Dark) are at the bottom of the sidebar
+   (on a phone: the *Aa* and ◐ buttons). Your choice is remembered.
 
 For a full walk-through with screenshots, read the [user manual](docs/EEE106-Virtual-Bench-User-Manual.pdf).
 
@@ -83,12 +85,14 @@ Your circuit, table entries and quiz answers are saved in your browser. Use *Exp
 
 ## Technical architecture
 
-The whole application is one static HTML file with no build step, no framework and no server.
-It runs on GitHub Pages or straight from disk.
+The whole application is one static HTML file (`index.html`) with no build step, no framework and no server.
+It runs on GitHub Pages or straight from disk. The interface follows the visual style of the companion
+site [Research Trail](https://prionta2018-collab.github.io/research-trail/): a navy sidebar for navigation,
+Fraunces headings, Atkinson Hyperlegible body text, light and dark themes and three text sizes.
 
 | Part | Where | What it does |
 |---|---|---|
-| Engine | `<script id="engine">` in `EEE106-Virtual-Lab.html` | Circuit model, netlist, solvers, signal measurements, diagnostics, ready-made circuits, experiment data. No DOM access, so it is tested in Node. |
+| Engine | `<script id="engine">` in `index.html` | Circuit model, netlist, solvers, signal measurements, diagnostics, ready-made circuits, experiment data. No DOM access, so it is tested in Node. |
 | UI | `<script id="ui">` | Breadboard rendering (SVG), interaction, oscilloscope (canvas), instrument panels, lab sheet, plots. |
 | Tests | `tests/run-tests.js`, `tests/ui-smoke.js` | Scientific validation (Node only) and a browser smoke test (Playwright). |
 
@@ -127,7 +131,7 @@ the bugs found during the review, and the discrepancies students should expect.
 ## Hosting on GitHub Pages
 
 Settings → Pages → Source: *Deploy from a branch* → Branch: `main`, folder `/ (root)` → Save.
-The site appears at `https://<your-username>.github.io/<repo-name>/` (it forwards to `EEE106-Virtual-Lab.html`).
+The site appears at `https://<your-username>.github.io/<repo-name>/`.
 
 ## Contributing
 
