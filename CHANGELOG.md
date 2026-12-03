@@ -18,10 +18,18 @@ uses [semantic versioning](https://semver.org/).
   part instead of dragging the view. Where a wire crosses a part, the part wins; the wire can still
   be selected anywhere else along it.
 
+- **Wire ends and part legs could be placed where nothing connects**: in the centre groove,
+  in the gaps beside the rails, or in empty space off the board. Ends and legs now snap to the
+  nearest hole, instrument terminal post or other part's leg, and a click anywhere else is refused
+  (with a "not allowed" cursor and a short message). Wire bends may still go anywhere. Dragging a
+  leg snaps it the same way, and dragging a whole part stops at the last position where all its
+  legs land on allowed points. Finishing a wire with Esc, Enter or right-click drops a loose
+  trailing bend. A bridge rectifier needs four free holes in a row.
+
 ### Added
 - A soft highlight shows which part the mouse is over, with the hand cursor.
 - UI tests for selecting diagonal parts (also where a wire crosses them and on a touch screen),
-  selecting wires, deselecting, dragging and toggling switches.
+  selecting wires, deselecting, dragging and toggling switches, and for the placement rules above.
 
 ## [1.2.0] — 2026-12-03
 
