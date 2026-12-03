@@ -4,7 +4,26 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [1.2.0] — unreleased
+## [1.2.1] — unreleased
+
+### Fixed
+- **Selecting parts on the breadboard was unreliable**, especially diagonal ones. The hover
+  highlights (the ring round the hole under the mouse and the outlines of connected holes) were
+  drawn on top of the parts and caught the click, so the part was not selected and the hand cursor
+  did not appear. A test that clicked a diagonal resistor 6 times exactly on its line selected it
+  0 times. The highlights now let clicks through.
+- Clickable areas were measured in board units and became very thin when the bench was zoomed
+  out. They are now a fixed 22 px wide on screen (30 px on touch screens).
+- A click that lands just beside a part (within 12 px, or 18 px on touch) now selects the nearest
+  part instead of dragging the view. Where a wire crosses a part, the part wins; the wire can still
+  be selected anywhere else along it.
+
+### Added
+- A soft highlight shows which part the mouse is over, with the hand cursor.
+- UI tests for selecting diagonal parts (also where a wire crosses them and on a touch screen),
+  selecting wires, deselecting, dragging and toggling switches.
+
+## [1.2.0] — 2026-12-03
 
 ### Changed
 - **New look, matching the companion site Research Trail:** a navy sidebar with the four experiments
