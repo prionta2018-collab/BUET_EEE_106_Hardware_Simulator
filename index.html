@@ -116,6 +116,11 @@ a{color:var(--accent)}
 .sitem .txt small{display:block;font-family:var(--f-mono);font-size:0.6875rem;color:var(--muted)}
 .sitem .cnt{font-family:var(--f-mono);font-size:0.6875rem;color:var(--faint)}
 .side .kgen{--k:#EDB878}.side .kscope{--k:#7FCFC8}.side .kdmm{--k:#DDC994}.side .kmeter{--k:#C6B2F1}.side .ksupply{--k:#EEAABF}.side .kpart{--k:#A6BDF3}.side .ksemi{--k:#A0D4A1}.side .kdraw{--k:#BAC6D2}
+.credits{margin:0;font-family:var(--f-mono);font-size:0.72rem;line-height:1.6;color:var(--faint)}
+.credits strong{color:var(--ink);font-weight:500}
+.side .credits{padding:10px 10px 0}
+.mfoot{display:none;justify-content:flex-end;padding-top:4px}
+@media (max-width:1100px){ .mfoot{display:flex} }
 .sprefs{margin-top:auto;border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(255,255,255,.03)}
 .sprefs .prow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.8125rem;color:var(--muted)}
 .pseg{display:inline-flex;border:1px solid rgba(255,255,255,.22);border-radius:9px;overflow:hidden}
@@ -368,6 +373,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
     <div class="prow">Text size<span class="pseg" role="group" aria-label="Text size"><button data-fs="1" class="a1" aria-label="Normal text">A</button><button data-fs="2" class="a2" aria-label="Larger text">A</button><button data-fs="3" class="a3" aria-label="Largest text">A</button></span></div>
     <div class="prow">Theme<span class="pseg" role="group" aria-label="Theme"><button data-th2="auto">Auto</button><button data-th2="light">Light</button><button data-th2="dark">Dark</button></span></div>
   </div>
+  <p class="credits">Developed by <strong>Prionta</strong> (2506066)</p>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
 <div class="contentwrap">
@@ -420,6 +426,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
       </div>
       <aside class="card guide" id="guide" aria-label="Lab sheet"></aside>
     </div>
+    <footer class="mfoot"><p class="credits">Developed by <strong>Prionta</strong> (2506066)</p></footer>
   </main>
 </div>
 </div>
@@ -428,7 +435,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
 <script id="engine">
 'use strict';
 /* ENGINE: pure model and maths. No DOM access in this block (tested headlessly by tests/run-tests.js). */
-const APP_VERSION='1.2.4';
+const APP_VERSION='1.2.5';
 /* =================== utilities =================== */
 const SIP={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,'':1,k:1e3,K:1e3,M:1e6,G:1e9};
 function parseSI(s){

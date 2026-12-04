@@ -4,7 +4,13 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [1.2.4] — unreleased
+## [1.2.5] — unreleased
+
+### Added
+- Developer credit, "Developed by Prionta (2506066)": in the bottom-left corner of the sidebar on
+  computers, and at the bottom of the page on phones and tablets. Also in the README.
+
+## [1.2.4] — 2026-12-04
 
 ### Changed
 - **Main address is now the Firebase web app: <https://eee106-virtual-bench.web.app>.** Link

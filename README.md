@@ -174,6 +174,10 @@ Contributions are welcome, especially from students and instructors who use the 
 Version history is in [CHANGELOG.md](CHANGELOG.md). To cite this software, use
 [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button).
 
+## Credits
+
+- Developed by Prionta (2506066)
+
 ## Note
 
 This is a teaching aid. Mains and 3-phase voltages on a breadboard are simulated only and are never safe in a real lab.
