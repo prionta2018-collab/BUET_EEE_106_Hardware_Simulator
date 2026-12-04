@@ -128,6 +128,26 @@ the bugs found during the review, and the discrepancies students should expect.
 - The circuit check targets common wiring mistakes; it does not prove a circuit matches the handout.
 - Saved work lives in one browser on one device unless you export it.
 
+## Publishing on Firebase Hosting (like Kareerium)
+
+The repository is ready for [Firebase Hosting](https://firebase.google.com/docs/hosting):
+`firebase.json` publishes only the web app (10 files: `index.html`, the forwarding page, `404.html`,
+the user manual PDF, icons and the preview image), never the README, tests or the `.git` folder.
+
+One-time setup:
+
+1. In the [Firebase console](https://console.firebase.google.com/), choose **Add project** and name
+   it `eee106-virtual-bench`. If Firebase gives the project a different ID, put that ID in `.firebaserc`.
+2. Install the Firebase CLI (needs Node.js): `npm install -g firebase-tools`, then `firebase login`.
+
+To publish (and after every update), run this in the repository folder:
+
+```bash
+firebase deploy --only hosting
+```
+
+The lab then appears at `https://<project-id>.web.app` (for example `https://eee106-virtual-bench.web.app`).
+
 ## Hosting on GitHub Pages
 
 Settings → Pages → Source: *Deploy from a branch* → Branch: `main`, folder `/ (root)` → Save.

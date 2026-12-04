@@ -361,7 +361,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
   <div class="slabel">Experiments</div>
   <nav id="expnav" aria-label="Experiments"></nav>
   <div class="slabel">Bench</div>
-  <a class="sitem kpart" id="bManual" href="https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/docs/EEE106-Virtual-Bench-User-Manual.pdf" target="_blank" rel="noopener" title="Open the user manual (PDF) in a new tab"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5z"/><path d="M8 7h7M8 11h7"/></svg></span><span class="txt"><b>User manual</b><small>PDF guide</small></span></a>
+  <a class="sitem kpart" id="bManual" href="docs/EEE106-Virtual-Bench-User-Manual.pdf" target="_blank" rel="noopener" title="Open the user manual (PDF) in a new tab"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5z"/><path d="M8 7h7M8 11h7"/></svg></span><span class="txt"><b>User manual</b><small>PDF guide</small></span></a>
   <button class="sitem kscope" id="bExport"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="txt"><b>Export circuit</b><small>Save as .json</small></span></button>
   <label class="sitem kmeter" for="fImport"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg></span><span class="txt"><b>Import circuit</b><small>Open a .json</small></span></label><input type="file" id="fImport" accept=".json,application/json" hidden>
   <div class="sprefs">
@@ -428,7 +428,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
 <script id="engine">
 'use strict';
 /* ENGINE: pure model and maths. No DOM access in this block (tested headlessly by tests/run-tests.js). */
-const APP_VERSION='1.2.2';
+const APP_VERSION='1.2.3';
 /* =================== utilities =================== */
 const SIP={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,'':1,k:1e3,K:1e3,M:1e6,G:1e9};
 function parseSI(s){
@@ -1978,7 +1978,7 @@ function renderGuide(){
     <div><b>Earth.</b> The generator COM, the scope ground clip, mains N and the 3-phase N are all earthed, as in the lab. The multimeter and the transformer secondary float.</div>
     <div><b>Values.</b> Type with SI prefixes: 4.7k, 100n, 2.6m, 47u.</div>
     <div><b>Circuit check.</b> Problems found in your wiring are listed under the bench and circled on the board. Click one to select the part.</div>
-    <div><b>User manual.</b> The full illustrated guide is the <a href="https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/docs/EEE106-Virtual-Bench-User-Manual.pdf" target="_blank" rel="noopener">User manual (PDF)</a>.</div>
+    <div><b>User manual.</b> The full illustrated guide is the <a href="docs/EEE106-Virtual-Bench-User-Manual.pdf" target="_blank" rel="noopener">User manual (PDF)</a>.</div>
     <div>Version ${APP_VERSION}. Models and their limits are described in TESTING.md in the project repository.</div></div>`;
   $('#guide').innerHTML=s;
   renderNav(); renderHero();

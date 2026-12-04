@@ -4,7 +4,21 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [1.2.2] — unreleased
+## [1.2.3] — unreleased
+
+### Added
+- **Firebase Hosting setup**, like Kareerium: `firebase.json`, `.firebaserc` (project
+  `eee106-virtual-bench`), a styled `404.html`, and deploy steps in the README. Only the 10 files of
+  the web app are published; the ignore list also excludes the contents of hidden folders such as
+  `.git` (the common `**/.*` rule alone would upload them). `index.html` and `/` are served with
+  `no-cache`, so visitors always get the newest version; images and the PDF are cached for a day.
+  The setup was tested with the Firebase hosting emulator.
+
+### Changed
+- The **User manual** button links to the PDF on the same site (relative link), so it works on both
+  GitHub Pages and Firebase.
+
+## [1.2.2] — 2026-12-04
 
 ### Added
 - **Link preview image.** Sharing the site link (WhatsApp, Messenger, Facebook, LinkedIn, X) now
