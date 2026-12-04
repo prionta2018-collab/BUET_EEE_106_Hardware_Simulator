@@ -4,7 +4,16 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [1.2.1] — unreleased
+## [1.2.2] — unreleased
+
+### Added
+- **Link preview image.** Sharing the site link (WhatsApp, Messenger, Facebook, LinkedIn, X) now
+  shows a sharp 1200 × 630 card in the Research Trail style (`social-preview.png`), with Open Graph
+  and Twitter tags. Previously the apps stretched the 180-pixel home-screen icon, which looked
+  blurry. The old address `EEE106-Virtual-Lab.html` carries the same tags.
+- Sharp 192 and 512-pixel icons (`icon-192.png`, `icon-512.png`) rendered from the vector logo.
+
+## [1.2.1] — 2026-12-04
 
 ### Fixed
 - **Selecting parts on the breadboard was unreliable**, especially diagonal ones. The hover
