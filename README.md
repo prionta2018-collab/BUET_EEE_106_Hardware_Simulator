@@ -4,7 +4,9 @@ A browser-based virtual lab for **EEE 106: Electrical Circuits II (Hardware)**, 
 Build circuits on a breadboard, connect instruments with jumper wires, and take measurements
 with a function generator, a 2-channel oscilloscope, a multimeter and wattmeters. A live circuit solver runs underneath.
 
-**Live demo:** <https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/>
+**Live web app:** <https://eee106-virtual-bench.web.app>
+
+Also on GitHub Pages: <https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/>
 
 **User manual (PDF):** [docs/EEE106-Virtual-Bench-User-Manual.pdf](docs/EEE106-Virtual-Bench-User-Manual.pdf), a 27-page illustrated guide for students.
 
@@ -146,7 +148,9 @@ To publish (and after every update), run this in the repository folder:
 firebase deploy --only hosting
 ```
 
-The lab then appears at `https://<project-id>.web.app` (for example `https://eee106-virtual-bench.web.app`).
+The lab then appears at `https://<project-id>.web.app`. The official site is
+<https://eee106-virtual-bench.web.app>. GitHub Pages updates by itself when `main` changes;
+Firebase updates only when you run `firebase deploy --only hosting` again.
 
 ## Hosting on GitHub Pages
 

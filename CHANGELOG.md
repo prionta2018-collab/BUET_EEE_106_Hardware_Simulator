@@ -4,7 +4,14 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [1.2.3] — unreleased
+## [1.2.4] — unreleased
+
+### Changed
+- **Main address is now the Firebase web app: <https://eee106-virtual-bench.web.app>.** Link
+  previews (Open Graph and Twitter tags), the canonical address, the README, `CITATION.cff` and the
+  user manual point there. GitHub Pages keeps working as a second address.
+
+## [1.2.3] — 2026-12-04
 
 ### Added
 - **Firebase Hosting setup**, like Kareerium: `firebase.json`, `.firebaserc` (project

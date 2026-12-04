@@ -14,8 +14,8 @@ authors:
   - family-names: "Pandit"
     given-names: "Prionta"
 repository-code: "https://github.com/prionta2018-collab/BUET_EEE_106_Hardware_Simulator"
-url: "https://prionta2018-collab.github.io/BUET_EEE_106_Hardware_Simulator/"
-version: "1.2.3"
+url: "https://eee106-virtual-bench.web.app/"
+version: "1.2.4"
 keywords:
   - electrical engineering education
   - virtual laboratory
