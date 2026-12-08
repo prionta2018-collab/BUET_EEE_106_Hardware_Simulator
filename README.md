@@ -85,6 +85,13 @@ For a full walk-through with screenshots, read the [user manual](docs/EEE106-Vir
 Your circuit, table entries and quiz answers are saved in your browser. Use *Export circuit* and
 *Export all results* to keep copies or move them to another computer.
 
+## Install as an app
+
+Press **Install app** on the home page (or in the sidebar). In Chrome and Edge, on computers and
+Android, the browser's install dialog opens. On iPhone, iPad and Mac Safari the button shows the
+steps (*Share → Add to Home Screen*, or *File → Add to Dock*). The installed app opens in its own
+window and **works offline** after the first visit. It updates itself whenever it is opened online.
+
 ## Technical architecture
 
 The whole application is one static HTML file (`index.html`) with no build step, no framework and no server.
@@ -96,7 +103,8 @@ Fraunces headings, Atkinson Hyperlegible body text, light and dark themes and th
 |---|---|---|
 | Engine | `<script id="engine">` in `index.html` | Circuit model, netlist, solvers, signal measurements, diagnostics, ready-made circuits, experiment data. No DOM access, so it is tested in Node. |
 | UI | `<script id="ui">` | Breadboard rendering (SVG), interaction, oscilloscope (canvas), instrument panels, lab sheet, plots. |
-| Tests | `tests/run-tests.js`, `tests/ui-smoke.js` | Scientific validation (Node only) and a browser smoke test (Playwright). |
+| App | `manifest.webmanifest`, `sw.js` | Makes the lab installable; the service worker keeps an offline copy (pages network-first, so updates arrive straight away). |
+| Tests | `tests/run-tests.js`, `tests/ui-smoke.js`, `tests/pwa-check.js` | Scientific validation (Node only) and a browser smoke test (Playwright). |
 
 **Circuit solution.**
 1. The breadboard, wires and closed switches are merged into electrical nodes with a union-find structure.
@@ -116,6 +124,7 @@ The models and their idealisations are listed in [TESTING.md](TESTING.md#models-
 ```bash
 node tests/run-tests.js           # 170 scientific checks; add --verbose for every value
 node tests/ui-smoke.js            # optional browser test (needs Playwright + Chromium)
+node tests/pwa-check.js           # optional: installable + offline check (needs Playwright + Chromium)
 ```
 
 [TESTING.md](TESTING.md) lists the reference equations, the test circuits, the actual results,
