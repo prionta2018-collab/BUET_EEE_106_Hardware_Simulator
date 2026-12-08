@@ -8,6 +8,11 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect x=%222%22 y=%226%22 width=%2260%22 height=%2252%22 rx=%2211%22 fill=%22%230b1512%22/%3E%3Cpath d=%22M9 29Q17 8 25 29T41 29T57 29%22 fill=%22none%22 stroke=%22%23f2cf2e%22 stroke-width=%225%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M9 42Q17 25 25 42T41 42T57 42%22 fill=%22none%22 stroke=%22%2343cdf0%22 stroke-width=%224%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EEE 106 Bench">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="canonical" href="https://eee106-virtual-bench.web.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EEE 106 Virtual Bench">
@@ -166,6 +171,11 @@ a{color:var(--accent)}
 .hero .lede{margin:0;color:var(--muted);font-size:0.9375rem;max-width:70ch}
 .hero .acts{display:flex;flex-wrap:wrap;gap:8px}
 .hero .acts .btn{padding:0.625rem 1rem;font-size:0.875rem}
+.herorow{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.instbtn{background:var(--panel);border-color:var(--accent);color:var(--accent);gap:7px}
+.instbtn svg{width:16px;height:16px}
+.instbtn:hover{background:var(--accent-soft)}
+.isteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:.9rem}
 .qsbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:stretch;margin-top:4px}
 @media (max-width:900px){.qsbar{grid-template-columns:repeat(2,minmax(0,1fr))}.qsbar .qsx{grid-column:1/-1;justify-self:end}}
 
@@ -180,6 +190,8 @@ a{color:var(--accent)}
 .sechead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sechead h2{font-size:1.25rem}
 .sechead .spacer{flex:1}
+.sechead .btn{white-space:nowrap}
+.sacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .benchcard{padding:14px;display:flex;flex-direction:column;gap:10px}
 .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tool{display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;background:transparent;border-radius:8px;padding:5px 8px;font-size:0.78rem;font-weight:700;color:var(--ink)}
@@ -352,7 +364,8 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
   .qs{padding:6px 10px;align-items:center}
   .qs b{display:inline;margin-right:6px}
   .qs .n{width:22px;height:22px}
-  .sechead{flex-wrap:nowrap}
+  .sechead{flex-wrap:wrap}
+  .sacts{width:100%}
   .sechead h2{font-size:1.1rem}
   .sechead .btn{padding:.4rem .6rem;font-size:.75rem}
 }
@@ -368,6 +381,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
   <div class="slabel">Bench</div>
   <a class="sitem kpart" id="bManual" href="docs/EEE106-Virtual-Bench-User-Manual.pdf" target="_blank" rel="noopener" title="Open the user manual (PDF) in a new tab"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5z"/><path d="M8 7h7M8 11h7"/></svg></span><span class="txt"><b>User manual</b><small>PDF guide</small></span></a>
   <button class="sitem kscope" id="bExport"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="txt"><b>Export circuit</b><small>Save as .json</small></span></button>
+  <button class="sitem ksemi" data-install hidden title="Install the lab as an app on this device"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/></svg></span><span class="txt"><b>Install app</b><small>Works offline</small></span></button>
   <label class="sitem kmeter" for="fImport"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg></span><span class="txt"><b>Import circuit</b><small>Open a .json</small></span></label><input type="file" id="fImport" accept=".json,application/json" hidden>
   <div class="sprefs">
     <div class="prow">Text size<span class="pseg" role="group" aria-label="Text size"><button data-fs="1" class="a1" aria-label="Normal text">A</button><button data-fs="2" class="a2" aria-label="Larger text">A</button><button data-fs="3" class="a3" aria-label="Largest text">A</button></span></div>
@@ -398,7 +412,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
       <div class="maincol">
         <section class="card benchcard kdraw" aria-label="Breadboard bench">
           <div class="sechead"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01M11 9h.01M15 9h.01M7 15h.01M11 15h.01M15 15h.01M3 12h18"/></svg></span><h2>Breadboard</h2><span class="spacer"></span>
-            <a class="btn" id="jumpSheet" href="#guide">Lab sheet ↓</a><button class="btn" id="bUndo" title="Undo (Ctrl+Z)">Undo</button><button class="btn" id="bClear">Clear board</button></div>
+            <span class="sacts"><a class="btn" id="jumpSheet" href="#guide">Lab sheet ↓</a><button class="btn" id="bUndo" title="Undo (Ctrl+Z)">Undo</button><button class="btn" id="bClear">Clear board</button></span></div>
           <div class="toolbar" id="toolbar"></div>
           <div class="instbar" id="instbar"></div>
           <div class="benchwrap" id="benchwrap">
@@ -435,7 +449,7 @@ table.dt{border-collapse:collapse;font-size:0.75rem;width:100%;font-variant-nume
 <script id="engine">
 'use strict';
 /* ENGINE: pure model and maths. No DOM access in this block (tested headlessly by tests/run-tests.js). */
-const APP_VERSION='1.2.5';
+const APP_VERSION='1.3.0';
 /* =================== utilities =================== */
 const SIP={p:1e-12,n:1e-9,u:1e-6,'µ':1e-6,'μ':1e-6,m:1e-3,'':1,k:1e3,K:1e3,M:1e6,G:1e9};
 function parseSI(s){
@@ -2083,8 +2097,10 @@ function renderHero(){
   const ex=EXPTS.find(e=>e.id===GUIDE); let first=true;
   const btns=ex.setups.flatMap(st=>st.presets.map(([id,l])=>{ const label=st.presets.length>1?`${st.t.split(',')[0]} ${l.split(' ')[0]}`:st.t;
     const b=`<button class="btn ${first?'primary':''}" data-preset="${id}">Load ${label}</button>`; first=false; return b; })).join('');
-  $('#heroTop').innerHTML=`<div class="eyebrow">Experiment 0${ex.id.slice(1)} · EEE 106 · Electrical Circuits II</div><h1>${ex.title}</h1><p class="lede">${ex.sub}</p><div class="acts">${btns}</div>`;
+  queueMicrotask(updateInstallUI);
+  $('#heroTop').innerHTML=`<div class="herorow"><div class="eyebrow">Experiment 0${ex.id.slice(1)} · EEE 106 · Electrical Circuits II</div><button class="btn instbtn" data-install hidden>${INSTALL_SVG}Install app</button></div><h1>${ex.title}</h1><p class="lede">${ex.sub}</p><div class="acts">${btns}</div>`;
 }
+const INSTALL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/></svg>';
 function goExperiment(id){ GUIDE=id; renderGuide(); try{localStorage.setItem('eee106.tab',GUIDE);}catch(_){} closeMenu(); }
 for(const sel of ['#expnav','#exppills','#heroTop']) $(sel).addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
@@ -2114,6 +2130,45 @@ $('#mMenu').onclick=openMenu; $('#scrim').onclick=closeMenu;
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#side').classList.contains('open')) closeMenu(); });
 $('#bExport').addEventListener('click',closeMenu);
 applyPrefs();
+/* ---------- install as an app (PWA) ---------- */
+// Chrome, Edge and Android fire 'beforeinstallprompt': the button then opens the browser's own
+// install dialog. Safari (iPhone, iPad, Mac) and Firefox have no such event: the button shows the
+// steps instead. The buttons are hidden when the lab already runs as an installed app, and on a
+// downloaded copy opened from disk (a local file cannot be installed).
+let DEFER=null;
+const IS_STANDALONE=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const CAN_PWA=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
+function updateInstallUI(){ const show=CAN_PWA&&!IS_STANDALONE(); document.querySelectorAll('[data-install]').forEach(b=>{ b.hidden=!show; }); }
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); DEFER=e; updateInstallUI(); });
+window.addEventListener('appinstalled',()=>{ DEFER=null; updateInstallUI(); flash('Installed. Open “EEE 106 Bench” from your apps or home screen.'); });
+if(window.matchMedia) matchMedia('(display-mode: standalone)').addEventListener?.('change',updateInstallUI);
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-install]'); if(!b) return;
+  closeMenu();
+  if(DEFER){ const ev=DEFER; DEFER=null; ev.prompt(); try{ await ev.userChoice; }catch(_){} updateInstallUI(); return; }
+  showInstallHelp();
+});
+function showInstallHelp(){
+  const ua=navigator.userAgent, touchMac=/Macintosh/.test(ua)&&navigator.maxTouchPoints>1;
+  const ios=/iPhone|iPad|iPod/.test(ua)||touchMac, android=/Android/.test(ua);
+  const firefox=/Firefox|FxiOS/.test(ua), samsung=/SamsungBrowser/.test(ua), edge=/Edg\//.test(ua);
+  const safariMac=!ios&&/Safari/.test(ua)&&!/Chrome|Chromium|Edg|Firefox/.test(ua);
+  let title, steps;
+  if(ios){ title='On iPhone or iPad'; steps=['Tap the <b>Share</b> button (the square with an arrow pointing up).','Scroll down and tap <b>Add to Home Screen</b>.','Tap <b>Add</b>. The lab appears on your home screen and opens like an app.']; }
+  else if(safariMac){ title='In Safari on a Mac'; steps=['In the menu bar, choose <b>File → Add to Dock</b>.','Click <b>Add</b>. The lab opens from the Dock in its own window.']; }
+  else if(samsung){ title='In Samsung Internet'; steps=['Tap the <b>menu</b> (three lines).','Tap <b>Add page to → Home screen</b>.']; }
+  else if(firefox&&android){ title='In Firefox on Android'; steps=['Tap the <b>menu</b> (⋮).','Tap <b>Install</b> (or <b>Add to Home screen</b>).']; }
+  else if(firefox){ title='In Firefox on a computer'; steps=['Firefox on computers cannot install web apps.','Open this page in <b>Chrome</b> or <b>Edge</b> and press <b>Install app</b> there, or keep using it here: it works the same in the browser.']; }
+  else if(android){ title='On Android'; steps=['Tap the browser <b>menu</b> (⋮).','Tap <b>Install app</b> or <b>Add to Home screen</b>.']; }
+  else { title=edge?'In Microsoft Edge':'In Chrome'; steps=['Look for the <b>install icon</b> at the right end of the address bar (a screen with a small arrow) and click it.',
+      edge?'Or open the menu (…) → <b>Apps → Install this site as an app</b>.':'Or open the menu (⋮) → <b>Cast, save and share → Install page as app</b>.',
+      'If neither appears, the lab may already be installed: look for “EEE 106 Bench” in your apps.']; }
+  const m=$('#modal'); m.hidden=false;
+  m.innerHTML=`<div class="modal" role="dialog" aria-label="Install the app"><h3>Install EEE 106 Virtual Bench</h3><p class="note" style="font-size:.85rem">${title}:</p><ol class="isteps">${steps.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">The installed app opens in its own window and works offline after the first visit.</p><div class="row"><span style="flex:1"></span><button class="btn primary" id="mClose">OK</button></div></div>`;
+  $('#mClose').onclick=()=>{ m.hidden=true; };
+}
+if(CAN_PWA&&'serviceWorker' in navigator) window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+updateInstallUI();
 $('#qsClose').onclick=()=>{ $('#qsbar').hidden=true; try{localStorage.setItem('eee106.qs','0');}catch(e){} };
 function boot(){
   let loaded=false;

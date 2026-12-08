@@ -4,7 +4,24 @@ All notable changes to the EEE 106 Virtual Bench are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [semantic versioning](https://semver.org/).
 
-## [1.2.5] — unreleased
+## [1.3.0] — unreleased
+
+### Added
+- **Install app.** The lab is now an installable web app (PWA): `manifest.webmanifest`, app icons
+  (including a maskable icon for Android) and a service worker (`sw.js`). An **Install app** button
+  on the home page and in the sidebar opens the browser's install dialog in Chrome and Edge; on
+  Safari (iPhone, iPad, Mac) and Firefox it shows the steps instead. It is hidden when the lab
+  already runs as an installed app and on a local-file copy.
+- **Works offline** once installed or visited: pages are fetched network-first (so updates after a
+  deploy appear straight away), with the saved copy used only without a connection.
+- `tests/pwa-check.js`: Chromium's installability check, service worker, offline reload, and both
+  paths of the Install app button (10 checks).
+
+### Fixed
+- On phones, the Undo / Clear board / Lab sheet buttons above the breadboard no longer squeeze
+  their labels onto two lines.
+
+## [1.2.5] — 2026-12-08
 
 ### Added
 - Developer credit, "Developed by Prionta (2506066)": in the bottom-left corner of the sidebar on
